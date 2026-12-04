@@ -1,0 +1,65 @@
+package pl.sudoku.game.api;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import pl.sudoku.domain.Board;
+import pl.sudoku.domain.Cell;
+import pl.sudoku.domain.Difficulty;
+import pl.sudoku.game.Game;
+import pl.sudoku.game.GameStatus;
+
+/** Request and response bodies of the games API. */
+public final class GameDtos {
+
+    private GameDtos() {
+    }
+
+    public record NewGameRequest(@NotNull Difficulty difficulty) {
+    }
+
+    public record MoveRequest(@Min(0) @Max(9) int value) {
+    }
+
+    /**
+     * @param puzzle the original puzzle (0 = empty); non-zero cells cannot be changed
+     * @param board  the player's current board
+     */
+    public record GameResponse(
+            UUID id,
+            Difficulty difficulty,
+            GameStatus status,
+            int[][] puzzle,
+            int[][] board,
+            int emptyCells,
+            int hintsUsed,
+            Instant createdAt,
+            Instant updatedAt) {
+
+        static GameResponse of(Game game) {
+            Board board = game.board();
+            return new GameResponse(
+                    game.getId(),
+                    game.getDifficulty(),
+                    game.getStatus(),
+                    game.puzzleBoard().toRows(),
+                    board.toRows(),
+                    Board.CELLS - board.filledCount(),
+                    game.getHintsUsed(),
+                    game.getCreatedAt(),
+                    game.getUpdatedAt());
+        }
+    }
+
+    public record MoveResponse(GameResponse game, List<Cell> conflicts) {
+    }
+
+    public record HintResponse(Cell cell, int value, GameResponse game) {
+    }
+
+    public record CheckResponse(GameStatus status, List<Cell> mistakes) {
+    }
+}
