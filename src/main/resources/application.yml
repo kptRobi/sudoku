@@ -1,8 +1,24 @@
 spring:
+  application:
+    name: sudoku
   datasource:
-    url: jdbc:h2:file:~/spring_tests/sudoku_db/db
+    url: jdbc:h2:mem:sudoku;DB_CLOSE_DELAY=-1
     username: sa
-    password: password
-    driverClassName: org.h2.Driver
+    password: ""
   jpa:
-    spring.jpa.database-platform: org.hibernate.dialect.H2Dialect
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+  mvc:
+    problemdetails:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

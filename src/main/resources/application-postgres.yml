@@ -1,0 +1,7 @@
+# Activate with SPRING_PROFILES_ACTIVE=postgres (docker compose does this).
+# Connection settings can be overridden with SPRING_DATASOURCE_URL, _USERNAME and _PASSWORD.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/sudoku
+    username: sudoku
+    password: sudoku
