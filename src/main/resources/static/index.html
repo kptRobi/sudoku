@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sudoku</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+<main class="app">
+    <header class="app-header">
+        <h1>Sudoku</h1>
+        <a class="api-link" href="swagger-ui.html">API</a>
+    </header>
+
+    <section class="controls" aria-label="Sterowanie grą">
+        <label class="difficulty">
+            <span>Poziom</span>
+            <select id="difficulty" aria-label="Poziom trudności">
+                <option value="EASY">Easy</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HARD">Hard</option>
+            </select>
+        </label>
+        <button type="button" id="new-game" class="btn btn-primary">Nowa gra</button>
+        <button type="button" id="hint" class="btn">Podpowiedź</button>
+        <button type="button" id="check" class="btn">Sprawdź</button>
+    </section>
+
+    <section class="stats" aria-label="Statystyki gry">
+        <div class="stat"><span class="stat-label">Czas</span><span id="timer" class="stat-value">00:00</span></div>
+        <div class="stat"><span class="stat-label">Podpowiedzi</span><span id="hints-used" class="stat-value">0</span></div>
+        <div class="stat"><span class="stat-label">Puste pola</span><span id="empty-cells" class="stat-value">–</span></div>
+    </section>
+
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+
+    <div id="board" class="board" role="grid" aria-label="Plansza Sudoku 9 na 9" aria-busy="true"></div>
+
+    <section class="keypad" aria-label="Klawiatura ekranowa">
+        <button type="button" class="key" data-value="1" aria-label="Wpisz 1">1</button>
+        <button type="button" class="key" data-value="2" aria-label="Wpisz 2">2</button>
+        <button type="button" class="key" data-value="3" aria-label="Wpisz 3">3</button>
+        <button type="button" class="key" data-value="4" aria-label="Wpisz 4">4</button>
+        <button type="button" class="key" data-value="5" aria-label="Wpisz 5">5</button>
+        <button type="button" class="key" data-value="6" aria-label="Wpisz 6">6</button>
+        <button type="button" class="key" data-value="7" aria-label="Wpisz 7">7</button>
+        <button type="button" class="key" data-value="8" aria-label="Wpisz 8">8</button>
+        <button type="button" class="key" data-value="9" aria-label="Wpisz 9">9</button>
+        <button type="button" class="key key-clear" data-value="0" aria-label="Wyczyść pole">Wyczyść</button>
+    </section>
+
+    <p class="help">Klawiatura: cyfry 1–9 wpisują, Backspace, Delete lub 0 czyści, strzałki przesuwają zaznaczenie.</p>
+</main>
+
+<dialog id="solved-dialog" class="dialog" aria-labelledby="solved-title">
+    <h2 id="solved-title">Gratulacje!</h2>
+    <p id="solved-summary"></p>
+    <div class="dialog-actions">
+        <button type="button" id="dialog-new-game" class="btn btn-primary">Nowa gra</button>
+        <button type="button" id="dialog-close" class="btn">Zamknij</button>
+    </div>
+</dialog>
+</body>
+</html>

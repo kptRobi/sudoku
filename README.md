@@ -29,7 +29,19 @@ Or with PostgreSQL in Docker:
 docker compose up --build
 ```
 
-Then open http://localhost:8080/swagger-ui.html.
+Then open http://localhost:8080/ to play, or http://localhost:8080/swagger-ui.html for the API docs.
+
+## Play in the browser
+
+The application serves a small web front end at http://localhost:8080/. It is plain HTML, CSS and JavaScript in `src/main/resources/static` (no framework, no build step) and uses only the games API below, so it never sees the solution.
+
+- Pick a difficulty (Easy, Medium, Hard) and start a new game. Puzzle cells are locked and shown in bold on a grey background; your digits are blue.
+- Type digits **1-9** on the keyboard, clear a cell with **Backspace**, **Delete** or **0**, move with the **arrow keys**. On a phone, tap a cell and use the on-screen keypad.
+- After each move the cells that clash with it (as returned by the API) are highlighted. The row, column and box of the selected cell and every cell with the same digit are highlighted too.
+- **Hint** fills one cell (`POST /hint`), **Check** marks wrong cells in red (`GET /check`).
+- A timer, the number of hints and the number of empty cells are shown above the board; solving the puzzle shows a summary with your time and hints.
+- The game id is kept in `localStorage`, so refreshing the page continues the same game. The time is computed from the game's server timestamps, so it keeps running while the page is closed.
+- Errors such as an unknown game (for example after a restart with the in-memory database) or an unreachable server are shown above the board.
 
 ## API
 
@@ -63,6 +75,8 @@ pl.sudoku
 │   └── api    REST controller and request/response records
 ├── solver     REST endpoint for solving arbitrary puzzles
 └── common     mapping of exceptions to problem details
+
+src/main/resources/static   web front end: index.html, style.css, app.js
 ```
 
 - The domain package has no Spring dependencies and is covered by plain unit tests.
@@ -78,6 +92,7 @@ pl.sudoku
 
 - Unit tests for the board, solver, generator and game rules.
 - API tests with MockMvc that play a whole game from start to `SOLVED`.
+- A MockMvc test checks that the web front end (`/`, `index.html`, `app.js`, `style.css`) is served.
 - `PostgresPersistenceIT` runs against a real PostgreSQL with Testcontainers; it is skipped when Docker is not available and always runs in CI.
 
 GitHub Actions runs the full build and builds the Docker image on every push and pull request.
@@ -86,4 +101,6 @@ GitHub Actions runs the full build and builds the Docker image on every push and
 
 - Database migrations with Flyway instead of `ddl-auto`
 - Difficulty rating based on the solving techniques a puzzle needs, not only the number of givens
-- Simple web front end
+- Pause the timer and keep the playing time on the server
+- Pencil marks (candidate notes) and undo in the web front end
+- Keep conflict highlighting for every move in the web front end, not only the last one
