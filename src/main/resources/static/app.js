@@ -1,0 +1,531 @@
+"use strict";
+
+// Sudoku in the browser: talks only to the games API (/api/games) and never sees the solution.
+
+const SIZE = 9;
+const STORAGE_KEY = "sudoku.gameId";
+const DIFFICULTY_LABELS = { EASY: "Easy", MEDIUM: "Medium", HARD: "Hard" };
+
+// ---------------------------------------------------------------------------
+// API client
+// ---------------------------------------------------------------------------
+
+class ApiError extends Error {
+    constructor(status, title, detail) {
+        super(detail || title);
+        this.status = status;
+        this.title = title;
+        this.detail = detail;
+    }
+}
+
+async function request(method, path, body) {
+    const options = { method, headers: { Accept: "application/json, application/problem+json" } };
+    if (body !== undefined) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+    }
+    let response;
+    try {
+        response = await fetch(path, options);
+    } catch (e) {
+        throw new ApiError(0, "Serwer nie odpowiada", "Sprawdź, czy aplikacja działa, i spróbuj ponownie.");
+    }
+    const text = await response.text();
+    let data = null;
+    if (text) {
+        try {
+            data = JSON.parse(text);
+        } catch (e) {
+            data = null;
+        }
+    }
+    if (!response.ok) {
+        // Errors come as RFC 9457 problem details: { status, title, detail }.
+        const title = (data && data.title) || `Błąd serwera (${response.status})`;
+        const detail = data && data.detail;
+        throw new ApiError(response.status, title, detail);
+    }
+    return data;
+}
+
+const api = {
+    createGame: (difficulty) => request("POST", "/api/games", { difficulty }),
+    loadGame: (id) => request("GET", `/api/games/${encodeURIComponent(id)}`),
+    placeValue: (id, row, col, value) =>
+        request("PUT", `/api/games/${encodeURIComponent(id)}/cells/${row}/${col}`, { value }),
+    requestHint: (id) => request("POST", `/api/games/${encodeURIComponent(id)}/hint`),
+    checkGame: (id) => request("GET", `/api/games/${encodeURIComponent(id)}/check`),
+};
+
+// Requests that change or read a game run one after another, so quick typing never sends
+// parallel updates of the same game and responses are applied in the order of the moves.
+let queue = Promise.resolve();
+
+function enqueue(task) {
+    const run = queue.then(task);
+    queue = run.catch(() => {});
+    return run;
+}
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+
+const state = {
+    game: null, // last GameResponse from the server: the only source of truth for the board
+    selected: { row: 0, col: 0 },
+    conflicts: new Set(), // "r,c" keys returned by the last move, plus the moved cell
+    mistakes: new Set(), // "r,c" keys from the last check, removed when the cell changes
+    hintCell: null, // "r,c" of the last hint, highlighted for a moment
+    busy: false, // true while a game is being created or loaded
+};
+
+const key = (row, col) => `${row},${col}`;
+const isSolved = () => state.game !== null && state.game.status === "SOLVED";
+const isGiven = (row, col) => state.game !== null && state.game.puzzle[row][col] !== 0;
+const canPlay = () => state.game !== null && !state.busy && !isSolved();
+
+// ---------------------------------------------------------------------------
+// DOM
+// ---------------------------------------------------------------------------
+
+const el = {
+    board: document.getElementById("board"),
+    difficulty: document.getElementById("difficulty"),
+    newGame: document.getElementById("new-game"),
+    hint: document.getElementById("hint"),
+    check: document.getElementById("check"),
+    timer: document.getElementById("timer"),
+    hintsUsed: document.getElementById("hints-used"),
+    emptyCells: document.getElementById("empty-cells"),
+    message: document.getElementById("message"),
+    keys: Array.from(document.querySelectorAll(".key")),
+    dialog: document.getElementById("solved-dialog"),
+    dialogSummary: document.getElementById("solved-summary"),
+    dialogNewGame: document.getElementById("dialog-new-game"),
+    dialogClose: document.getElementById("dialog-close"),
+};
+
+const cells = [];
+
+function buildBoard() {
+    for (let row = 0; row < SIZE; row++) {
+        const rowEl = document.createElement("div");
+        rowEl.setAttribute("role", "row");
+        rowEl.className = "board-row";
+        cells.push([]);
+        for (let col = 0; col < SIZE; col++) {
+            const cell = document.createElement("button");
+            cell.type = "button";
+            cell.className = `cell r${row} c${col}`;
+            cell.setAttribute("role", "gridcell");
+            cell.dataset.row = row;
+            cell.dataset.col = col;
+            cell.tabIndex = -1;
+            rowEl.appendChild(cell);
+            cells[row].push(cell);
+        }
+        el.board.appendChild(rowEl);
+    }
+}
+
+function showMessage(text, kind) {
+    el.message.textContent = text || "";
+    el.message.className = "message" + (kind ? ` ${kind}` : "");
+}
+
+function showError(error) {
+    if (error instanceof ApiError) {
+        const text = error.detail && error.detail !== error.title ? `${error.title}: ${error.detail}` : error.title;
+        showMessage(text, "error");
+    } else {
+        console.error(error);
+        showMessage("Wystąpił nieoczekiwany błąd.", "error");
+    }
+}
+
+function formatTime(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    const mmss = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    return hours > 0 ? `${hours}:${mmss}` : mmss;
+}
+
+// Time is derived from the server timestamps, so it survives a page refresh. A solved game
+// was last updated by the winning move, so updatedAt - createdAt is the solving time.
+function elapsedMs() {
+    if (!state.game) {
+        return 0;
+    }
+    const start = Date.parse(state.game.createdAt);
+    const end = isSolved() ? Date.parse(state.game.updatedAt) : Date.now();
+    return end - start;
+}
+
+function renderTimer() {
+    el.timer.textContent = formatTime(elapsedMs());
+}
+
+function cellLabel(row, col, value, classes) {
+    const parts = [`Wiersz ${row + 1}, kolumna ${col + 1}`];
+    parts.push(value === 0 ? "puste" : `cyfra ${value}`);
+    if (classes.has("given")) {
+        parts.push("z łamigłówki");
+    }
+    if (classes.has("conflict")) {
+        parts.push("konflikt");
+    }
+    if (classes.has("mistake")) {
+        parts.push("błędna cyfra");
+    }
+    return parts.join(", ");
+}
+
+function render() {
+    const game = state.game;
+    const { row: selRow, col: selCol } = state.selected;
+    const selValue = game ? game.board[selRow][selCol] : 0;
+    const selBox = boxOf(selRow, selCol);
+
+    for (let row = 0; row < SIZE; row++) {
+        for (let col = 0; col < SIZE; col++) {
+            const cell = cells[row][col];
+            const value = game ? game.board[row][col] : 0;
+            const k = key(row, col);
+            const classes = new Set();
+            if (game) {
+                classes.add(isGiven(row, col) ? "given" : "user");
+                if (row === selRow && col === selCol) {
+                    classes.add("selected");
+                } else if (row === selRow || col === selCol || boxOf(row, col) === selBox) {
+                    classes.add("peer");
+                }
+                if (selValue !== 0 && value === selValue && !(row === selRow && col === selCol)) {
+                    classes.add("same-value");
+                }
+                if (state.conflicts.has(k)) {
+                    classes.add("conflict");
+                }
+                if (state.mistakes.has(k)) {
+                    classes.add("mistake");
+                }
+                if (state.hintCell === k) {
+                    classes.add("hint");
+                }
+            }
+            cell.className = `cell r${row} c${col} ${Array.from(classes).join(" ")}`.trim();
+            cell.textContent = value === 0 ? "" : String(value);
+            cell.setAttribute("aria-label", cellLabel(row, col, value, classes));
+            cell.setAttribute("aria-selected", String(row === selRow && col === selCol));
+            cell.setAttribute("aria-readonly", String(!game || isGiven(row, col) || isSolved()));
+            cell.tabIndex = row === selRow && col === selCol ? 0 : -1;
+        }
+    }
+
+    el.board.classList.toggle("solved", isSolved());
+    el.board.setAttribute("aria-busy", String(state.busy));
+    el.hintsUsed.textContent = game ? String(game.hintsUsed) : "0";
+    el.emptyCells.textContent = game ? String(game.emptyCells) : "–";
+    el.newGame.disabled = state.busy;
+    el.hint.disabled = !canPlay();
+    el.check.disabled = !canPlay();
+    el.keys.forEach((k) => (k.disabled = !canPlay()));
+    renderTimer();
+}
+
+function boxOf(row, col) {
+    return Math.floor(row / 3) * 3 + Math.floor(col / 3);
+}
+
+function focusSelected() {
+    cells[state.selected.row][state.selected.col].focus();
+}
+
+// ---------------------------------------------------------------------------
+// Game actions
+// ---------------------------------------------------------------------------
+
+function setGame(game) {
+    state.game = game;
+    localStorage.setItem(STORAGE_KEY, game.id);
+    el.difficulty.value = game.difficulty;
+}
+
+function resetHighlights() {
+    state.conflicts = new Set();
+    state.mistakes = new Set();
+    state.hintCell = null;
+}
+
+function startNewGame(difficulty) {
+    state.busy = true;
+    showMessage("Generuję nową planszę…");
+    render();
+    return enqueue(() => api.createGame(difficulty))
+        .then((game) => {
+            setGame(game);
+            resetHighlights();
+            state.selected = firstEmptyCell(game);
+            showMessage(`Nowa gra: ${DIFFICULTY_LABELS[game.difficulty]}. Powodzenia!`);
+        })
+        .catch(showError)
+        .finally(() => {
+            state.busy = false;
+            render();
+        });
+}
+
+function firstEmptyCell(game) {
+    for (let row = 0; row < SIZE; row++) {
+        for (let col = 0; col < SIZE; col++) {
+            if (game.board[row][col] === 0) {
+                return { row, col };
+            }
+        }
+    }
+    return { row: 0, col: 0 };
+}
+
+async function restoreOrStart() {
+    const savedId = localStorage.getItem(STORAGE_KEY);
+    if (!savedId) {
+        await startNewGame(el.difficulty.value);
+        return;
+    }
+    state.busy = true;
+    render();
+    try {
+        const game = await enqueue(() => api.loadGame(savedId));
+        setGame(game);
+        state.selected = firstEmptyCell(game);
+        state.busy = false;
+        if (isSolved()) {
+            showMessage(`Ta gra jest już rozwiązana (czas ${formatTime(elapsedMs())}). Zacznij nową grę.`, "success");
+        } else {
+            showMessage("Wczytano zapisaną grę.");
+        }
+        render();
+    } catch (error) {
+        state.busy = false;
+        if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
+            localStorage.removeItem(STORAGE_KEY);
+            await startNewGame(el.difficulty.value);
+            if (state.game) {
+                showMessage("Poprzednia gra nie istnieje (np. serwer został zrestartowany). Zaczynamy nową.", "error");
+            }
+        } else {
+            showError(error);
+            render();
+        }
+    }
+}
+
+// The game was removed on the server (e.g. after a restart with the in-memory database).
+function handleGameError(error) {
+    if (error instanceof ApiError && error.status === 404) {
+        localStorage.removeItem(STORAGE_KEY);
+        state.game = null;
+        resetHighlights();
+        showMessage("Ta gra już nie istnieje na serwerze. Kliknij „Nowa gra”, aby zacząć od nowa.", "error");
+        render();
+        return;
+    }
+    showError(error);
+    if (error instanceof ApiError && error.status === 409 && state.game) {
+        // The server rejected the move; reload the game so the board matches the server again.
+        const id = state.game.id;
+        enqueue(() => api.loadGame(id))
+            .then((game) => {
+                if (state.game && state.game.id === id) {
+                    state.game = game;
+                    render();
+                }
+            })
+            .catch(() => {});
+    }
+}
+
+function placeValue(value) {
+    if (!canPlay()) {
+        return;
+    }
+    const { row, col } = state.selected;
+    if (isGiven(row, col)) {
+        showMessage("To pole jest częścią łamigłówki i nie można go zmienić.");
+        return;
+    }
+    if (state.game.board[row][col] === value) {
+        return;
+    }
+    const id = state.game.id;
+    enqueue(() => api.placeValue(id, row, col, value))
+        .then((response) => {
+            if (!state.game || state.game.id !== id) {
+                return; // a new game was started in the meantime
+            }
+            state.game = response.game;
+            const k = key(row, col);
+            state.mistakes.delete(k);
+            state.hintCell = null;
+            state.conflicts = new Set(response.conflicts.map((c) => key(c.row, c.col)));
+            if (state.conflicts.size > 0) {
+                state.conflicts.add(k);
+                showMessage(`Cyfra ${value} powtarza się w wierszu, kolumnie lub kwadracie.`, "error");
+            } else {
+                showMessage("");
+            }
+            render();
+            if (isSolved()) {
+                onSolved();
+            }
+        })
+        .catch(handleGameError);
+}
+
+function requestHint() {
+    if (!canPlay()) {
+        return;
+    }
+    const id = state.game.id;
+    enqueue(() => api.requestHint(id))
+        .then((response) => {
+            if (!state.game || state.game.id !== id) {
+                return;
+            }
+            state.game = response.game;
+            const k = key(response.cell.row, response.cell.col);
+            state.selected = { row: response.cell.row, col: response.cell.col };
+            state.mistakes.delete(k);
+            state.conflicts = new Set();
+            state.hintCell = k;
+            showMessage(`Podpowiedź: wiersz ${response.cell.row + 1}, kolumna ${response.cell.col + 1} to ${response.value}.`);
+            render();
+            setTimeout(() => {
+                if (state.hintCell === k) {
+                    state.hintCell = null;
+                    render();
+                }
+            }, 1500);
+            if (isSolved()) {
+                onSolved();
+            }
+        })
+        .catch(handleGameError);
+}
+
+function checkGame() {
+    if (!canPlay()) {
+        return;
+    }
+    const id = state.game.id;
+    enqueue(() => api.checkGame(id))
+        .then((response) => {
+            if (!state.game || state.game.id !== id) {
+                return;
+            }
+            state.mistakes = new Set(response.mistakes.map((c) => key(c.row, c.col)));
+            const count = response.mistakes.length;
+            if (count === 0) {
+                showMessage("Brak błędów. Tak trzymaj!", "success");
+            } else {
+                showMessage(`Błędne pola: ${count}. Zaznaczono je na czerwono.`, "error");
+            }
+            render();
+        })
+        .catch(handleGameError);
+}
+
+function onSolved() {
+    const game = state.game;
+    const hints = game.hintsUsed;
+    const time = formatTime(elapsedMs());
+    el.dialogSummary.textContent =
+        `Rozwiązano łamigłówkę (${DIFFICULTY_LABELS[game.difficulty]}) w czasie ${time}. ` +
+        `Użyte podpowiedzi: ${hints}.`;
+    showMessage(`Rozwiązane! Czas ${time}, podpowiedzi: ${hints}.`, "success");
+    if (typeof el.dialog.showModal === "function" && !el.dialog.open) {
+        el.dialog.showModal();
+        el.dialogNewGame.focus();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Input
+// ---------------------------------------------------------------------------
+
+function select(row, col, focus) {
+    state.selected = { row, col };
+    render();
+    if (focus) {
+        focusSelected();
+    }
+}
+
+const ARROWS = {
+    ArrowUp: [-1, 0],
+    ArrowDown: [1, 0],
+    ArrowLeft: [0, -1],
+    ArrowRight: [0, 1],
+};
+
+function onKeyDown(event) {
+    if (el.dialog.open || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+    }
+    const target = event.target;
+    if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
+        return;
+    }
+    if (!state.game) {
+        return;
+    }
+    if (event.key in ARROWS) {
+        const [dr, dc] = ARROWS[event.key];
+        const row = Math.min(SIZE - 1, Math.max(0, state.selected.row + dr));
+        const col = Math.min(SIZE - 1, Math.max(0, state.selected.col + dc));
+        event.preventDefault();
+        select(row, col, true);
+        return;
+    }
+    if (/^[1-9]$/.test(event.key)) {
+        event.preventDefault();
+        placeValue(Number(event.key));
+        return;
+    }
+    if (event.key === "0" || event.key === "Backspace" || event.key === "Delete") {
+        event.preventDefault();
+        placeValue(0);
+    }
+}
+
+function bindEvents() {
+    el.board.addEventListener("click", (event) => {
+        const cell = event.target.closest(".cell");
+        if (cell) {
+            select(Number(cell.dataset.row), Number(cell.dataset.col), true);
+        }
+    });
+    document.addEventListener("keydown", onKeyDown);
+    el.keys.forEach((k) => k.addEventListener("click", () => placeValue(Number(k.dataset.value))));
+    el.newGame.addEventListener("click", () => startNewGame(el.difficulty.value));
+    el.hint.addEventListener("click", requestHint);
+    el.check.addEventListener("click", checkGame);
+    el.dialogClose.addEventListener("click", () => el.dialog.close());
+    el.dialogNewGame.addEventListener("click", () => {
+        el.dialog.close();
+        startNewGame(el.difficulty.value);
+    });
+}
+
+buildBoard();
+bindEvents();
+render();
+setInterval(() => {
+    if (state.game && !isSolved()) {
+        renderTimer();
+    }
+}, 1000);
+restoreOrStart();
