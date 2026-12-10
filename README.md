@@ -66,6 +66,10 @@ curl -s -X PUT localhost:8080/api/games/<id>/cells/0/2 \
 
 A move response contains the updated game and the cells that already hold the same value in the same row, column or box, so a client can highlight them.
 
+## Scanning a puzzle from a photo
+
+`tools/scanner` is a small Python tool that reads a puzzle from a photo or screenshot and can solve it with this API: `python -m sudoku_scan photo.jpg --solve`. See [tools/scanner/README.md](tools/scanner/README.md).
+
 ## Design
 
 ```
