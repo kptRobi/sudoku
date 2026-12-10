@@ -25,5 +25,10 @@ jobs:
       - name: Build and test
         run: ./mvnw -B verify
 
+      - name: Photo scanner tests
+        run: |
+          pip install -r tools/scanner/requirements.txt
+          cd tools/scanner && python -m pytest -q
+
       - name: Build Docker image
         run: docker build -t sudoku:ci .
