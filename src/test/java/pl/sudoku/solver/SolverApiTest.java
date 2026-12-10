@@ -25,7 +25,17 @@ class SolverApiTest {
         solve(SamplePuzzles.PUZZLE.replace('0', '.'))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.solution").value(SamplePuzzles.SOLUTION))
-                .andExpect(jsonPath("$.unique").value(true));
+                .andExpect(jsonPath("$.unique").value(true))
+                .andExpect(jsonPath("$.rating.level").value("EASY"))
+                .andExpect(jsonPath("$.rating.solvedByTechniques").value(true));
+    }
+
+    @Test
+    void ratesAPuzzleThatNeedsMoreThanSingles() throws Exception {
+        solve("240009600007000000316000920930100060000042080602000000000000032000800100520070000")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rating.level").value("MEDIUM"))
+                .andExpect(jsonPath("$.rating.hardestTechnique").value("NAKED_PAIR"));
     }
 
     @Test

@@ -42,7 +42,9 @@ class GameApiTest {
                 .andExpect(jsonPath("$.difficulty").value("EASY"))
                 .andExpect(jsonPath("$.board", hasSize(9)))
                 .andExpect(jsonPath("$.board[0]", hasSize(9)))
-                .andExpect(jsonPath("$.emptyCells").value(81 - 40));
+                .andExpect(jsonPath("$.emptyCells").value(81 - 40))
+                .andExpect(jsonPath("$.rating.level").exists())
+                .andExpect(jsonPath("$.rating.solvedByTechniques").isBoolean());
     }
 
     @Test

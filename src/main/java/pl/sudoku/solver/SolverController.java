@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import pl.sudoku.common.RatingResponse;
 import pl.sudoku.domain.Board;
 import pl.sudoku.domain.SudokuSolver;
 
@@ -29,7 +30,7 @@ public class SolverController {
         Board puzzle = Board.parse(request.puzzle());
         Board solution = solver.solve(puzzle).orElseThrow(UnsolvablePuzzleException::new);
         boolean unique = solver.hasUniqueSolution(puzzle);
-        return new SolveResponse(solution.asText(), solution.toRows(), unique);
+        return new SolveResponse(solution.asText(), solution.toRows(), unique, RatingResponse.of(puzzle));
     }
 
     public record SolveRequest(
@@ -38,7 +39,10 @@ public class SolverController {
             String puzzle) {
     }
 
-    /** @param unique false when the puzzle has more than one solution (the first one found is returned) */
-    public record SolveResponse(String solution, int[][] board, boolean unique) {
+    /**
+     * @param unique false when the puzzle has more than one solution (the first one found is returned)
+     * @param rating how hard the puzzle is for a human, by the techniques it needs
+     */
+    public record SolveResponse(String solution, int[][] board, boolean unique, RatingResponse rating) {
     }
 }
