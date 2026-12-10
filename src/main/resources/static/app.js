@@ -75,7 +75,6 @@ function enqueue(task) {
 const state = {
     game: null, // last GameResponse from the server: the only source of truth for the board
     selected: { row: 0, col: 0 },
-    conflicts: new Set(), // "r,c" keys returned by the last move, plus the moved cell
     mistakes: new Set(), // "r,c" keys from the last check, removed when the cell changes
     hintCell: null, // "r,c" of the last hint, highlighted for a moment
     busy: false, // true while a game is being created or loaded
@@ -85,6 +84,12 @@ const key = (row, col) => `${row},${col}`;
 const isSolved = () => state.game !== null && state.game.status === "SOLVED";
 const isGiven = (row, col) => state.game !== null && state.game.puzzle[row][col] !== 0;
 const canPlay = () => state.game !== null && !state.busy && !isSolved();
+
+// The server lists every cell that clashes with another one in its row, column or box, so the
+// highlighting follows the whole board (every move, hints, a reload), not only the last move.
+function conflictKeys(game) {
+    return new Set(game && Array.isArray(game.conflicts) ? game.conflicts.map((c) => key(c.row, c.col)) : []);
+}
 
 // ---------------------------------------------------------------------------
 // DOM
@@ -189,6 +194,7 @@ function render() {
     const { row: selRow, col: selCol } = state.selected;
     const selValue = game ? game.board[selRow][selCol] : 0;
     const selBox = boxOf(selRow, selCol);
+    const conflicts = conflictKeys(game);
 
     for (let row = 0; row < SIZE; row++) {
         for (let col = 0; col < SIZE; col++) {
@@ -206,7 +212,7 @@ function render() {
                 if (selValue !== 0 && value === selValue && !(row === selRow && col === selCol)) {
                     classes.add("same-value");
                 }
-                if (state.conflicts.has(k)) {
+                if (conflicts.has(k)) {
                     classes.add("conflict");
                 }
                 if (state.mistakes.has(k)) {
@@ -255,7 +261,6 @@ function setGame(game) {
 }
 
 function resetHighlights() {
-    state.conflicts = new Set();
     state.mistakes = new Set();
     state.hintCell = null;
 }
@@ -370,9 +375,7 @@ function placeValue(value) {
             const k = key(row, col);
             state.mistakes.delete(k);
             state.hintCell = null;
-            state.conflicts = new Set(response.conflicts.map((c) => key(c.row, c.col)));
-            if (state.conflicts.size > 0) {
-                state.conflicts.add(k);
+            if (response.conflicts.length > 0) {
                 showMessage(`Cyfra ${value} powtarza się w wierszu, kolumnie lub kwadracie.`, "error");
             } else {
                 showMessage("");
@@ -399,7 +402,6 @@ function requestHint() {
             const k = key(response.cell.row, response.cell.col);
             state.selected = { row: response.cell.row, col: response.cell.col };
             state.mistakes.delete(k);
-            state.conflicts = new Set();
             state.hintCell = k;
             showMessage(`Podpowiedź: wiersz ${response.cell.row + 1}, kolumna ${response.cell.col + 1} to ${response.value}.`);
             render();

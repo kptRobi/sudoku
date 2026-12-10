@@ -122,17 +122,26 @@ public final class Board {
         return conflicts;
     }
 
-    /** True when no filled cell repeats a value within its row, column or box. */
-    public boolean isConsistent() {
+    /**
+     * Every filled cell whose value repeats in its row, column or box, in row-major order.
+     * Both cells of a clashing pair are included, whether they are givens or player moves.
+     */
+    public List<Cell> conflicts() {
+        List<Cell> conflicts = new ArrayList<>();
         for (int r = 0; r < SIZE; r++) {
             for (int c = 0; c < SIZE; c++) {
                 int value = get(r, c);
                 if (value != 0 && !conflictsFor(r, c, value).isEmpty()) {
-                    return false;
+                    conflicts.add(new Cell(r, c));
                 }
             }
         }
-        return true;
+        return conflicts;
+    }
+
+    /** True when no filled cell repeats a value within its row, column or box. */
+    public boolean isConsistent() {
+        return conflicts().isEmpty();
     }
 
     public boolean isSolved() {

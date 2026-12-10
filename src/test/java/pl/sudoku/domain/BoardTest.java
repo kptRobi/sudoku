@@ -54,6 +54,27 @@ class BoardTest {
     }
 
     @Test
+    void listsEveryCellThatClashesAnywhereOnTheBoard() {
+        Board board = Board.empty()
+                .with(0, 0, 5)
+                .with(0, 8, 5)   // clashes with (0, 0) in the row
+                .with(4, 4, 7)
+                .with(5, 5, 7)   // clashes with (4, 4) in the box
+                .with(8, 8, 3);  // no clash
+
+        assertThat(board.conflicts())
+                .containsExactly(new Cell(0, 0), new Cell(0, 8), new Cell(4, 4), new Cell(5, 5));
+        assertThat(board.isConsistent()).isFalse();
+    }
+
+    @Test
+    void aValidBoardHasNoConflicts() {
+        assertThat(Board.parse(SamplePuzzles.PUZZLE).conflicts()).isEmpty();
+        assertThat(Board.parse(SamplePuzzles.SOLUTION).conflicts()).isEmpty();
+        assertThat(Board.empty().conflicts()).isEmpty();
+    }
+
+    @Test
     void recognisesASolvedBoard() {
         assertThat(Board.parse(SamplePuzzles.SOLUTION).isSolved()).isTrue();
         assertThat(Board.parse(SamplePuzzles.PUZZLE).isSolved()).isFalse();

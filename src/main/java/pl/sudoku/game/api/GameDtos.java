@@ -26,7 +26,8 @@ public final class GameDtos {
 
     /**
      * @param puzzle the original puzzle (0 = empty); non-zero cells cannot be changed
-     * @param board  the player's current board
+     * @param board     the player's current board
+     * @param conflicts every filled cell whose value repeats in its row, column or box
      */
     public record GameResponse(
             UUID id,
@@ -34,6 +35,7 @@ public final class GameDtos {
             GameStatus status,
             int[][] puzzle,
             int[][] board,
+            List<Cell> conflicts,
             int emptyCells,
             int hintsUsed,
             Instant createdAt,
@@ -47,6 +49,7 @@ public final class GameDtos {
                     game.getStatus(),
                     game.puzzleBoard().toRows(),
                     board.toRows(),
+                    board.conflicts(),
                     Board.CELLS - board.filledCount(),
                     game.getHintsUsed(),
                     game.getCreatedAt(),
