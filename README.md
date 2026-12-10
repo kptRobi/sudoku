@@ -38,6 +38,7 @@ The application serves a small web front end at http://localhost:8080/. It is pl
 - Pick a difficulty (Easy, Medium, Hard) and start a new game. Puzzle cells are locked and shown in bold on a grey background; your digits are blue.
 - Type digits **1-9** on the keyboard, clear a cell with **Backspace**, **Delete** or **0**, move with the **arrow keys**. On a phone, tap a cell and use the on-screen keypad.
 - After each move the cells that clash with it (as returned by the API) are highlighted. The row, column and box of the selected cell and every cell with the same digit are highlighted too.
+- **Pencil marks and undo**: press **N** (or the *Notatki* button) to switch to notes mode, where digits toggle small candidate notes in empty cells; placing a digit clears that cell's notes and removes the digit from the notes in its row, column and box. **Ctrl+Z** (or *Cofnij*) undoes the last move or note change. Notes and the undo history live in `localStorage` only; the API is unchanged.
 - **Hint** fills one cell (`POST /hint`), **Check** marks wrong cells in red (`GET /check`).
 - A timer, the number of hints and the number of empty cells are shown above the board; solving the puzzle shows a summary with your time and hints.
 - The game id is kept in `localStorage`, so refreshing the page continues the same game. The time is computed from the game's server timestamps, so it keeps running while the page is closed.
@@ -80,7 +81,7 @@ pl.sudoku
 ├── solver     REST endpoint for solving arbitrary puzzles
 └── common     mapping of exceptions to problem details
 
-src/main/resources/static   web front end: index.html, style.css, app.js
+src/main/resources/static   web front end: index.html, style.css, app.js, notes.js
 ```
 
 - The domain package has no Spring dependencies and is covered by plain unit tests.
@@ -96,7 +97,8 @@ src/main/resources/static   web front end: index.html, style.css, app.js
 
 - Unit tests for the board, solver, generator and game rules.
 - API tests with MockMvc that play a whole game from start to `SOLVED`.
-- A MockMvc test checks that the web front end (`/`, `index.html`, `app.js`, `style.css`) is served.
+- A MockMvc test checks that the web front end (`/`, `index.html`, `app.js`, `notes.js`, `style.css`) is served.
+- Unit tests of the pencil marks and undo logic (`src/main/resources/static/notes.js`) run with `node --test 'src/test/js/*.test.js'` (Node 20+); CI runs them before the Maven build.
 - `PostgresPersistenceIT` runs against a real PostgreSQL with Testcontainers; it is skipped when Docker is not available and always runs in CI.
 
 GitHub Actions runs the full build and builds the Docker image on every push and pull request.
@@ -104,4 +106,3 @@ GitHub Actions runs the full build and builds the Docker image on every push and
 ## Roadmap
 
 - Difficulty rating based on the solving techniques a puzzle needs, not only the number of givens
-- Pencil marks (candidate notes) and undo in the web front end

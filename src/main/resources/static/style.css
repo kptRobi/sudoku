@@ -360,3 +360,34 @@ select,
         background: var(--hint-bg);
     }
 }
+
+/* Pencil marks */
+
+.cell.has-notes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    padding: 1px;
+    font-weight: 400;
+}
+
+.cell .note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(0.5rem, 1.6vw, 0.75rem);
+    line-height: 1;
+    color: var(--given-text);
+    opacity: 0.8;
+}
+
+.btn[aria-pressed="true"] {
+    background: var(--selected-bg);
+    border-color: var(--line-strong);
+    font-weight: 700;
+}
+
+.keypad.notes-mode .key:not(.key-clear) {
+    font-size: 0.9rem;
+    background: var(--peer-bg);
+}

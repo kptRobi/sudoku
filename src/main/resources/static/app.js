@@ -4,6 +4,8 @@
 
 const SIZE = 9;
 const STORAGE_KEY = "sudoku.gameId";
+const NOTES_PREFIX = "sudoku.notes.";
+const Notes = window.SudokuNotes; // notes.js: pure helpers for pencil marks and the undo history
 const DIFFICULTY_LABELS = { EASY: "Easy", MEDIUM: "Medium", HARD: "Hard" };
 
 // ---------------------------------------------------------------------------
@@ -78,6 +80,9 @@ const state = {
     mistakes: new Set(), // "r,c" keys from the last check, removed when the cell changes
     hintCell: null, // "r,c" of the last hint, highlighted for a moment
     busy: false, // true while a game is being created or loaded
+    notes: {}, // pencil marks of the current game: { "r,c": [digits] }, kept in localStorage only
+    history: [], // undo stack of the current game, kept in localStorage only
+    notesMode: false, // digits toggle pencil marks instead of placing values
 };
 
 const key = (row, col) => `${row},${col}`;
@@ -101,6 +106,9 @@ const el = {
     newGame: document.getElementById("new-game"),
     hint: document.getElementById("hint"),
     check: document.getElementById("check"),
+    notesToggle: document.getElementById("notes-toggle"),
+    undo: document.getElementById("undo"),
+    keypad: document.querySelector(".keypad"),
     timer: document.getElementById("timer"),
     hintsUsed: document.getElementById("hints-used"),
     emptyCells: document.getElementById("empty-cells"),
@@ -174,9 +182,26 @@ function renderTimer() {
     el.timer.textContent = formatTime(elapsedMs());
 }
 
-function cellLabel(row, col, value, classes) {
+function renderCellContent(cell, value, noteDigits) {
+    if (noteDigits.length === 0) {
+        cell.textContent = value === 0 ? "" : String(value);
+        return;
+    }
+    cell.textContent = "";
+    for (let d = 1; d <= 9; d++) {
+        const mark = document.createElement("span");
+        mark.className = "note";
+        mark.textContent = noteDigits.includes(d) ? String(d) : "";
+        cell.appendChild(mark);
+    }
+}
+
+function cellLabel(row, col, value, classes, noteDigits) {
     const parts = [`Wiersz ${row + 1}, kolumna ${col + 1}`];
     parts.push(value === 0 ? "puste" : `cyfra ${value}`);
+    if (noteDigits && noteDigits.length > 0) {
+        parts.push(`notatki: ${noteDigits.join(", ")}`);
+    }
     if (classes.has("given")) {
         parts.push("z łamigłówki");
     }
@@ -223,8 +248,10 @@ function render() {
                 }
             }
             cell.className = `cell r${row} c${col} ${Array.from(classes).join(" ")}`.trim();
-            cell.textContent = value === 0 ? "" : String(value);
-            cell.setAttribute("aria-label", cellLabel(row, col, value, classes));
+            const noteDigits = value === 0 && game ? Notes.get(state.notes, row, col) : [];
+            renderCellContent(cell, value, noteDigits);
+            cell.classList.toggle("has-notes", noteDigits.length > 0);
+            cell.setAttribute("aria-label", cellLabel(row, col, value, classes, noteDigits));
             cell.setAttribute("aria-selected", String(row === selRow && col === selCol));
             cell.setAttribute("aria-readonly", String(!game || isGiven(row, col) || isSolved()));
             cell.tabIndex = row === selRow && col === selCol ? 0 : -1;
@@ -239,6 +266,10 @@ function render() {
     el.hint.disabled = !canPlay();
     el.check.disabled = !canPlay();
     el.keys.forEach((k) => (k.disabled = !canPlay()));
+    el.notesToggle.disabled = !canPlay();
+    el.notesToggle.setAttribute("aria-pressed", String(state.notesMode));
+    el.keypad.classList.toggle("notes-mode", state.notesMode);
+    el.undo.disabled = !canPlay() || state.history.length === 0;
     renderTimer();
 }
 
@@ -253,6 +284,37 @@ function focusSelected() {
 // ---------------------------------------------------------------------------
 // Game actions
 // ---------------------------------------------------------------------------
+
+function saveLocal() {
+    if (!state.game) {
+        return;
+    }
+    try {
+        localStorage.setItem(
+            NOTES_PREFIX + state.game.id,
+            JSON.stringify({ notes: state.notes, history: state.history })
+        );
+    } catch (e) {
+        // Storage full or blocked: notes then only live until the page is closed.
+    }
+}
+
+function loadLocal(id) {
+    let stored = null;
+    try {
+        stored = JSON.parse(localStorage.getItem(NOTES_PREFIX + id));
+    } catch (e) {
+        stored = null;
+    }
+    state.notes = Notes.sanitizeNotes(stored && stored.notes);
+    state.history = Notes.sanitizeHistory(stored && stored.history);
+}
+
+function forgetLocal(id) {
+    if (id) {
+        localStorage.removeItem(NOTES_PREFIX + id);
+    }
+}
 
 function setGame(game) {
     state.game = game;
@@ -269,8 +331,12 @@ function startNewGame(difficulty) {
     state.busy = true;
     showMessage("Generuję nową planszę…");
     render();
+    const previousId = state.game ? state.game.id : localStorage.getItem(STORAGE_KEY);
     return enqueue(() => api.createGame(difficulty))
         .then((game) => {
+            forgetLocal(previousId);
+            state.notes = {};
+            state.history = [];
             setGame(game);
             resetHighlights();
             state.selected = firstEmptyCell(game);
@@ -305,6 +371,7 @@ async function restoreOrStart() {
     try {
         const game = await enqueue(() => api.loadGame(savedId));
         setGame(game);
+        loadLocal(game.id);
         state.selected = firstEmptyCell(game);
         state.busy = false;
         if (isSolved()) {
@@ -317,6 +384,7 @@ async function restoreOrStart() {
         state.busy = false;
         if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
             localStorage.removeItem(STORAGE_KEY);
+            forgetLocal(savedId);
             await startNewGame(el.difficulty.value);
             if (state.game) {
                 showMessage("Poprzednia gra nie istnieje (np. serwer został zrestartowany). Zaczynamy nową.", "error");
@@ -332,7 +400,12 @@ async function restoreOrStart() {
 function handleGameError(error) {
     if (error instanceof ApiError && error.status === 404) {
         localStorage.removeItem(STORAGE_KEY);
+        if (state.game) {
+            forgetLocal(state.game.id);
+        }
         state.game = null;
+        state.notes = {};
+        state.history = [];
         resetHighlights();
         showMessage("Ta gra już nie istnieje na serwerze. Kliknij „Nowa gra”, aby zacząć od nowa.", "error");
         render();
@@ -362,16 +435,32 @@ function placeValue(value) {
         showMessage("To pole jest częścią łamigłówki i nie można go zmienić.");
         return;
     }
-    if (state.game.board[row][col] === value) {
+    const current = state.game.board[row][col];
+    if (value !== 0 && state.notesMode) {
+        toggleNote(row, col, value, current);
+        return;
+    }
+    if (value === 0 && current === 0 && Notes.get(state.notes, row, col).length > 0) {
+        pushHistory({ type: "note", row, col });
+        state.notes = Notes.clearCell(state.notes, row, col);
+        saveLocal();
+        render();
+        return;
+    }
+    if (current === value) {
         return;
     }
     const id = state.game.id;
+    const notesBefore = state.notes;
     enqueue(() => api.placeValue(id, row, col, value))
         .then((response) => {
             if (!state.game || state.game.id !== id) {
                 return; // a new game was started in the meantime
             }
             state.game = response.game;
+            pushHistory({ type: "value", row, col, prev: current }, notesBefore);
+            state.notes = Notes.afterPlace(state.notes, row, col, value);
+            saveLocal();
             const k = key(row, col);
             state.mistakes.delete(k);
             state.hintCell = null;
@@ -388,6 +477,68 @@ function placeValue(value) {
         .catch(handleGameError);
 }
 
+function pushHistory(entry, notesBefore) {
+    state.history = Notes.pushEntry(state.history, { ...entry, notesBefore: notesBefore || state.notes });
+}
+
+function toggleNote(row, col, digit, current) {
+    if (current !== 0) {
+        showMessage("Notatki można dodawać tylko w pustych polach.");
+        return;
+    }
+    pushHistory({ type: "note", row, col });
+    state.notes = Notes.toggle(state.notes, row, col, digit);
+    saveLocal();
+    render();
+}
+
+function toggleNotesMode() {
+    state.notesMode = !state.notesMode;
+    showMessage(state.notesMode ? "Tryb notatek: cyfry dodają i usuwają małe notatki." : "");
+    render();
+}
+
+function undo() {
+    if (!canPlay()) {
+        return;
+    }
+    const { entry, history } = Notes.popEntry(state.history);
+    if (!entry) {
+        return;
+    }
+    state.history = history;
+    state.selected = { row: entry.row, col: entry.col };
+    if (entry.type === "note") {
+        state.notes = entry.notesBefore;
+        state.hintCell = null;
+        saveLocal();
+        render();
+        return;
+    }
+    const id = state.game.id;
+    enqueue(() => api.placeValue(id, entry.row, entry.col, entry.prev))
+        .then((response) => {
+            if (!state.game || state.game.id !== id) {
+                return;
+            }
+            state.game = response.game;
+            state.notes = entry.notesBefore;
+            state.mistakes.delete(key(entry.row, entry.col));
+            state.hintCell = null;
+            saveLocal();
+            showMessage("Cofnięto ruch.");
+            render();
+        })
+        .catch((error) => {
+            state.history = Notes.pushEntry(state.history, entry); // the move is still there to undo
+            saveLocal();
+            handleGameError(error);
+            render();
+        });
+    saveLocal();
+    render();
+}
+
 function requestHint() {
     if (!canPlay()) {
         return;
@@ -402,6 +553,8 @@ function requestHint() {
             const k = key(response.cell.row, response.cell.col);
             state.selected = { row: response.cell.row, col: response.cell.col };
             state.mistakes.delete(k);
+            state.notes = Notes.afterPlace(state.notes, response.cell.row, response.cell.col, response.value);
+            saveLocal();
             state.hintCell = k;
             showMessage(`Podpowiedź: wiersz ${response.cell.row + 1}, kolumna ${response.cell.col + 1} to ${response.value}.`);
             render();
@@ -474,7 +627,7 @@ const ARROWS = {
 };
 
 function onKeyDown(event) {
-    if (el.dialog.open || event.ctrlKey || event.metaKey || event.altKey) {
+    if (el.dialog.open || event.altKey) {
         return;
     }
     const target = event.target;
@@ -482,6 +635,21 @@ function onKeyDown(event) {
         return;
     }
     if (!state.game) {
+        return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        undo();
+        return;
+    }
+    if (event.ctrlKey || event.metaKey) {
+        return;
+    }
+    if (event.key === "n" || event.key === "N") {
+        event.preventDefault();
+        if (canPlay()) {
+            toggleNotesMode();
+        }
         return;
     }
     if (event.key in ARROWS) {
@@ -515,6 +683,8 @@ function bindEvents() {
     el.newGame.addEventListener("click", () => startNewGame(el.difficulty.value));
     el.hint.addEventListener("click", requestHint);
     el.check.addEventListener("click", checkGame);
+    el.notesToggle.addEventListener("click", toggleNotesMode);
+    el.undo.addEventListener("click", undo);
     el.dialogClose.addEventListener("click", () => el.dialog.close());
     el.dialogNewGame.addEventListener("click", () => {
         el.dialog.close();
