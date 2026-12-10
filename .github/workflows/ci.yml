@@ -17,6 +17,10 @@ jobs:
           java-version: '21'
           cache: maven
 
+      # Unit tests of the pure front end logic (pencil marks, undo history); Node is preinstalled on the runner
+      - name: Front end unit tests
+        run: node --test 'src/test/js/*.test.js'
+
       # Unit tests, API tests, and the PostgreSQL integration test (Docker is available on GitHub runners)
       - name: Build and test
         run: ./mvnw -B verify
