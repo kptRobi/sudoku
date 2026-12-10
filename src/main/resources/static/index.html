@@ -6,6 +6,7 @@
     <title>Sudoku</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="style.css">
+    <script src="notes.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 <body>
@@ -27,6 +28,8 @@
         <button type="button" id="new-game" class="btn btn-primary">Nowa gra</button>
         <button type="button" id="hint" class="btn">Podpowiedź</button>
         <button type="button" id="check" class="btn">Sprawdź</button>
+        <button type="button" id="notes-toggle" class="btn" aria-pressed="false" title="Klawisz N">Notatki</button>
+        <button type="button" id="undo" class="btn" title="Ctrl+Z" disabled>Cofnij</button>
     </section>
 
     <section class="stats" aria-label="Statystyki gry">
@@ -52,7 +55,7 @@
         <button type="button" class="key key-clear" data-value="0" aria-label="Wyczyść pole">Wyczyść</button>
     </section>
 
-    <p class="help">Klawiatura: cyfry 1–9 wpisują, Backspace, Delete lub 0 czyści, strzałki przesuwają zaznaczenie.</p>
+    <p class="help">Klawiatura: cyfry 1–9 wpisują, Backspace, Delete lub 0 czyści, strzałki przesuwają zaznaczenie. N włącza tryb notatek (małe cyfry w pustych polach), Ctrl+Z cofa ostatni ruch.</p>
 </main>
 
 <dialog id="solved-dialog" class="dialog" aria-labelledby="solved-title">

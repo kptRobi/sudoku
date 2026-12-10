@@ -35,6 +35,9 @@ class StaticResourcesTest {
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("<script src=\"app.js\" defer></script>")))
                 .andExpect(content().string(containsString("href=\"style.css\"")))
+                .andExpect(content().string(containsString("<script src=\"notes.js\" defer></script>")))
+                .andExpect(content().string(containsString("id=\"notes-toggle\"")))
+                .andExpect(content().string(containsString("id=\"undo\"")))
                 .andExpect(content().string(containsString("id=\"board\"")));
     }
 
@@ -44,6 +47,14 @@ class StaticResourcesTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/javascript"))
                 .andExpect(content().string(containsString("/api/games")));
+    }
+
+    @Test
+    void servesTheNotesScript() throws Exception {
+        mvc.perform(get("/notes.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/javascript"))
+                .andExpect(content().string(containsString("afterPlace")));
     }
 
     @Test
