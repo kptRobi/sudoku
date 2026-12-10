@@ -9,7 +9,7 @@ import pl.sudoku.domain.TechniqueRater.Technique;
 /**
  * Difficulty of a puzzle by the solving techniques it needs.
  *
- * @param level               EASY (singles only), MEDIUM (locked candidates or pairs) or HARD (more than that)
+ * @param level               EASY (naked singles only), MEDIUM (needs hidden singles) or HARD (locked candidates, pairs or more)
  * @param hardestTechnique    the hardest technique needed
  * @param solvedByTechniques  false when the known techniques get stuck and the puzzle needs more advanced ones or guessing
  */

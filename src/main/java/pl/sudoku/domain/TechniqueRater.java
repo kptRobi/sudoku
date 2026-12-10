@@ -6,15 +6,18 @@ package pl.sudoku.domain;
  * Whenever one of the simpler techniques makes progress it is used first, so the rating is the
  * hardest technique the puzzle cannot be solved without, among the ones known here.
  * A puzzle that gets stuck needs more advanced techniques or guessing.
+ *
+ * <p>Levels: {@code EASY} needs naked singles only, {@code MEDIUM} needs hidden singles, {@code HARD} needs
+ * locked candidates, pairs or something beyond the known techniques.
  */
 public class TechniqueRater {
 
     /** Techniques in the order they are tried, simplest first. */
     public enum Technique {
         NAKED_SINGLE(Difficulty.EASY),
-        HIDDEN_SINGLE(Difficulty.EASY),
-        LOCKED_CANDIDATES(Difficulty.MEDIUM),
-        NAKED_PAIR(Difficulty.MEDIUM),
+        HIDDEN_SINGLE(Difficulty.MEDIUM),
+        LOCKED_CANDIDATES(Difficulty.HARD),
+        NAKED_PAIR(Difficulty.HARD),
         /** None of the known techniques makes progress: advanced techniques or trial and error are needed. */
         BEYOND_KNOWN_TECHNIQUES(Difficulty.HARD);
 

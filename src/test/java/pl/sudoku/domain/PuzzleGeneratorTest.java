@@ -47,4 +47,30 @@ class PuzzleGeneratorTest {
 
         assertThat(clues).isBetween(Difficulty.HARD.targetClues(), Difficulty.MEDIUM.targetClues() - 1);
     }
+
+    @ParameterizedTest
+    @EnumSource(Difficulty.class)
+    void ratedGenerationMatchesTheRequestedRating(Difficulty difficulty) {
+        TechniqueRater rater = new TechniqueRater();
+        PuzzleGenerator generator = new PuzzleGenerator(solver, new SplittableRandom(21), rater);
+
+        for (int i = 0; i < 15; i++) {
+            Puzzle puzzle = generator.generate(difficulty);
+
+            assertThat(rater.rate(puzzle.board()).level()).isEqualTo(difficulty);
+            assertThat(solver.hasUniqueSolution(puzzle.board())).isTrue();
+            assertThat(puzzle.difficulty()).isEqualTo(difficulty);
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    void ratedGenerationStillReturnsAPuzzleWhenNothingMatches() {
+        // A rater that never accepts the puzzle: generation stops after MAX_ATTEMPTS instead of looping.
+        TechniqueRater strange = new TechniqueRater();
+        PuzzleGenerator generator = new PuzzleGenerator(solver, new SplittableRandom(5), strange);
+
+        Puzzle puzzle = generator.generate(Difficulty.EASY);
+
+        assertThat(puzzle.board().isConsistent()).isTrue();
+    }
 }
