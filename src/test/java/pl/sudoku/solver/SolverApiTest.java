@@ -31,10 +31,10 @@ class SolverApiTest {
     }
 
     @Test
-    void ratesAPuzzleThatNeedsMoreThanSingles() throws Exception {
+    void ratesAPuzzleThatNeedsPairsAsHard() throws Exception {
         solve("240009600007000000316000920930100060000042080602000000000000032000800100520070000")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rating.level").value("MEDIUM"))
+                .andExpect(jsonPath("$.rating.level").value("HARD"))
                 .andExpect(jsonPath("$.rating.hardestTechnique").value("NAKED_PAIR"));
     }
 

@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import pl.sudoku.domain.PuzzleGenerator;
 import pl.sudoku.domain.SudokuSolver;
+import pl.sudoku.domain.TechniqueRater;
 
 @SpringBootApplication
 public class SudokuApplication {
@@ -28,7 +29,7 @@ public class SudokuApplication {
 
     @Bean
     PuzzleGenerator puzzleGenerator(SudokuSolver solver, RandomGenerator random) {
-        return new PuzzleGenerator(solver, random);
+        return new PuzzleGenerator(solver, random, new TechniqueRater());
     }
 
     @Bean
