@@ -53,6 +53,7 @@ The application serves a small web front end at http://localhost:8080/. It is pl
 | `POST` | `/api/games/{id}/hint` | Fill one empty or wrong cell with the correct value |
 | `GET` | `/api/games/{id}/check` | List filled cells that do not match the solution |
 | `POST` | `/api/solver` | Solve a puzzle: `{"puzzle": "<81 characters, 0 or . for empty>"}` |
+| `GET` | `/api/print?difficulty=MEDIUM&count=4` | PDF for printing: 4 puzzles per page plus solution pages (count 1-40) |
 
 Example:
 
