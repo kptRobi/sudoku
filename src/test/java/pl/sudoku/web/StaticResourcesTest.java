@@ -38,6 +38,7 @@ class StaticResourcesTest {
                 .andExpect(content().string(containsString("<script src=\"notes.js\" defer></script>")))
                 .andExpect(content().string(containsString("id=\"notes-toggle\"")))
                 .andExpect(content().string(containsString("id=\"undo\"")))
+                .andExpect(content().string(containsString("id=\"pause\"")))
                 .andExpect(content().string(containsString("id=\"board\"")));
     }
 
@@ -46,7 +47,9 @@ class StaticResourcesTest {
         mvc.perform(get("/app.js"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/javascript"))
-                .andExpect(content().string(containsString("/api/games")));
+                .andExpect(content().string(containsString("/api/games")))
+                .andExpect(content().string(containsString("/pause")))
+                .andExpect(content().string(containsString("/resume")));
     }
 
     @Test

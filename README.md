@@ -40,8 +40,9 @@ The application serves a small web front end at http://localhost:8080/. It is pl
 - After each move the cells that clash with it (as returned by the API) are highlighted. The row, column and box of the selected cell and every cell with the same digit are highlighted too.
 - **Pencil marks and undo**: press **N** (or the *Notatki* button) to switch to notes mode, where digits toggle small candidate notes in empty cells; placing a digit clears that cell's notes and removes the digit from the notes in its row, column and box. **Ctrl+Z** (or *Cofnij*) undoes the last move or note change. Notes and the undo history live in `localStorage` only; the API is unchanged.
 - **Hint** fills one cell (`POST /hint`), **Check** marks wrong cells in red (`GET /check`).
+- **Pauza / Wznów** stops the clock on the server and hides the board; moves and hints are refused until you resume.
 - A timer, the number of hints and the number of empty cells are shown above the board; solving the puzzle shows a summary with your time and hints.
-- The game id is kept in `localStorage`, so refreshing the page continues the same game. The time is computed from the game's server timestamps, so it keeps running while the page is closed.
+- The game id is kept in `localStorage`, so refreshing the page continues the same game. The time is the playing time counted by the server (`elapsedMillis`, without pauses), so it keeps running while the page is closed unless the game is paused.
 - Errors such as an unknown game (for example after a restart with the in-memory database) or an unreachable server are shown above the board.
 
 ## API
@@ -52,6 +53,8 @@ The application serves a small web front end at http://localhost:8080/. It is pl
 | `GET` | `/api/games/{id}` | Current state of a game |
 | `PUT` | `/api/games/{id}/cells/{row}/{col}` | Place a value: `{"value": 1-9}`, or `0` to clear; rows and columns are 0-8 |
 | `POST` | `/api/games/{id}/hint` | Fill one empty or wrong cell with the correct value |
+| `POST` | `/api/games/{id}/pause` | Stop the clock; moves and hints return `409` until the game is resumed |
+| `POST` | `/api/games/{id}/resume` | Start the clock again |
 | `GET` | `/api/games/{id}/check` | List filled cells that do not match the solution |
 | `POST` | `/api/solver` | Solve a puzzle: `{"puzzle": "<81 characters, 0 or . for empty>"}` |
 | `GET` | `/api/print?difficulty=MEDIUM&count=4` | PDF for printing: 4 puzzles per page plus solution pages (count 1-40) |
@@ -65,6 +68,8 @@ curl -s -X POST localhost:8080/api/games \
 curl -s -X PUT localhost:8080/api/games/<id>/cells/0/2 \
   -H 'Content-Type: application/json' -d '{"value": 4}'
 ```
+
+Game responses carry `paused` and `elapsedMillis`, the playing time computed by the server without paused time (final once the game is solved).
 
 A move response contains the updated game and the cells that already hold the same value in the same row, column or box, so a client can highlight them.
 
@@ -103,4 +108,3 @@ GitHub Actions runs the full build and builds the Docker image on every push and
 ## Roadmap
 
 - Difficulty rating based on the solving techniques a puzzle needs, not only the number of givens
-- Pause the timer and keep the playing time on the server

@@ -391,3 +391,14 @@ select,
     font-size: 0.9rem;
     background: var(--peer-bg);
 }
+
+/* Paused game: the board is hidden so the break cannot be used to think about the puzzle */
+
+.board.paused .cell {
+    color: transparent;
+    cursor: default;
+}
+
+.board.paused .cell .note {
+    visibility: hidden;
+}

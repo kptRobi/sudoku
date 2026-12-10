@@ -28,6 +28,8 @@ public final class GameDtos {
      * @param puzzle the original puzzle (0 = empty); non-zero cells cannot be changed
      * @param board     the player's current board
      * @param conflicts every filled cell whose value repeats in its row, column or box
+     * @param paused    true while the clock is stopped; moves and hints are refused then
+     * @param elapsedMillis playing time so far, without pauses (final for a solved game)
      */
     public record GameResponse(
             UUID id,
@@ -39,9 +41,12 @@ public final class GameDtos {
             int emptyCells,
             int hintsUsed,
             Instant createdAt,
-            Instant updatedAt) {
+            Instant updatedAt,
+            boolean paused,
+            long elapsedMillis) {
 
-        static GameResponse of(Game game) {
+        /** @param now the server time, used to compute the playing time of a running game */
+        static GameResponse of(Game game, Instant now) {
             Board board = game.board();
             return new GameResponse(
                     game.getId(),
@@ -53,7 +58,9 @@ public final class GameDtos {
                     Board.CELLS - board.filledCount(),
                     game.getHintsUsed(),
                     game.getCreatedAt(),
-                    game.getUpdatedAt());
+                    game.getUpdatedAt(),
+                    game.isPaused(),
+                    game.playingTime(now).toMillis());
         }
     }
 
