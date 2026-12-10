@@ -41,13 +41,13 @@ public class GameController {
     @Operation(summary = "Start a new game with a freshly generated, uniquely solvable puzzle")
     public ResponseEntity<GameResponse> start(@Valid @RequestBody NewGameRequest request) {
         Game game = service.start(request.difficulty());
-        return ResponseEntity.created(URI.create("/api/games/" + game.getId())).body(GameResponse.of(game));
+        return ResponseEntity.created(URI.create("/api/games/" + game.getId())).body(GameResponse.of(game, service.now()));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get the current state of a game")
     public GameResponse get(@PathVariable UUID id) {
-        return GameResponse.of(service.get(id));
+        return GameResponse.of(service.get(id), service.now());
     }
 
     @PutMapping("/{id}/cells/{row}/{col}")
@@ -57,14 +57,26 @@ public class GameController {
                               @PathVariable @Min(0) @Max(8) int col,
                               @Valid @RequestBody MoveRequest request) {
         MoveResult result = service.place(id, row, col, request.value());
-        return new MoveResponse(GameResponse.of(result.game()), result.conflicts());
+        return new MoveResponse(GameResponse.of(result.game(), service.now()), result.conflicts());
     }
 
     @PostMapping("/{id}/hint")
     @Operation(summary = "Fill one empty or wrong cell with the correct value")
     public HintResponse hint(@PathVariable UUID id) {
         HintResult result = service.hint(id);
-        return new HintResponse(result.cell(), result.value(), GameResponse.of(result.game()));
+        return new HintResponse(result.cell(), result.value(), GameResponse.of(result.game(), service.now()));
+    }
+
+    @PostMapping("/{id}/pause")
+    @Operation(summary = "Pause the game: the playing time stops and moves are refused until it is resumed")
+    public GameResponse pause(@PathVariable UUID id) {
+        return GameResponse.of(service.pause(id), service.now());
+    }
+
+    @PostMapping("/{id}/resume")
+    @Operation(summary = "Resume a paused game")
+    public GameResponse resume(@PathVariable UUID id) {
+        return GameResponse.of(service.resume(id), service.now());
     }
 
     @GetMapping("/{id}/check")

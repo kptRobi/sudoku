@@ -51,6 +51,8 @@ The application serves a small web front end at http://localhost:8080/. It is pl
 | `GET` | `/api/games/{id}` | Current state of a game |
 | `PUT` | `/api/games/{id}/cells/{row}/{col}` | Place a value: `{"value": 1-9}`, or `0` to clear; rows and columns are 0-8 |
 | `POST` | `/api/games/{id}/hint` | Fill one empty or wrong cell with the correct value |
+| `POST` | `/api/games/{id}/pause` | Stop the clock; moves and hints return `409` until the game is resumed |
+| `POST` | `/api/games/{id}/resume` | Start the clock again |
 | `GET` | `/api/games/{id}/check` | List filled cells that do not match the solution |
 | `POST` | `/api/solver` | Solve a puzzle: `{"puzzle": "<81 characters, 0 or . for empty>"}` |
 
@@ -63,6 +65,8 @@ curl -s -X POST localhost:8080/api/games \
 curl -s -X PUT localhost:8080/api/games/<id>/cells/0/2 \
   -H 'Content-Type: application/json' -d '{"value": 4}'
 ```
+
+Game responses carry `paused` and `elapsedMillis`, the playing time computed by the server without paused time (final once the game is solved).
 
 A move response contains the updated game and the cells that already hold the same value in the same row, column or box, so a client can highlight them.
 
@@ -100,5 +104,4 @@ GitHub Actions runs the full build and builds the Docker image on every push and
 ## Roadmap
 
 - Difficulty rating based on the solving techniques a puzzle needs, not only the number of givens
-- Pause the timer and keep the playing time on the server
 - Pencil marks (candidate notes) and undo in the web front end

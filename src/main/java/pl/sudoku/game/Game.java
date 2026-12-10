@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,6 +52,13 @@ public class Game {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    /** When the current pause started; {@code null} while the game is running. */
+    private Instant pausedAt;
+
+    /** Total time spent in earlier, finished pauses. */
+    @Column(nullable = false)
+    private long pausedMillis;
+
     @Version
     private long version;
 
@@ -78,6 +86,7 @@ public class Game {
      */
     public List<Cell> place(int row, int col, int value, Instant now) {
         requireInProgress();
+        requireNotPaused();
         if (!puzzleBoard().isEmpty(row, col)) {
             throw new InvalidMoveException("Cell (" + row + ", " + col + ") is part of the puzzle and cannot be changed");
         }
@@ -93,6 +102,7 @@ public class Game {
     /** Fills one random empty or wrong cell with the correct value. */
     public Cell hint(RandomGenerator random, Instant now) {
         requireInProgress();
+        requireNotPaused();
         Board board = board();
         Board solved = solutionBoard();
         List<Cell> open = new ArrayList<>();
@@ -123,6 +133,45 @@ public class Game {
             }
         }
         return wrong;
+    }
+
+    /** Stops the clock. Pausing a paused game changes nothing. */
+    public void pause(Instant now) {
+        requireInProgress();
+        if (pausedAt == null) {
+            pausedAt = now;
+            updatedAt = now;
+        }
+    }
+
+    /** Starts the clock again. Resuming a running game changes nothing. */
+    public void resume(Instant now) {
+        requireInProgress();
+        if (pausedAt != null) {
+            pausedMillis += Math.max(0, Duration.between(pausedAt, now).toMillis());
+            pausedAt = null;
+            updatedAt = now;
+        }
+    }
+
+    public boolean isPaused() {
+        return pausedAt != null;
+    }
+
+    /**
+     * Playing time without pauses: until the winning move for a solved game, until the pause began
+     * for a paused one, otherwise until {@code now}.
+     */
+    public Duration playingTime(Instant now) {
+        Instant end = status == GameStatus.SOLVED ? updatedAt : (pausedAt != null ? pausedAt : now);
+        long millis = Duration.between(createdAt, end).toMillis() - pausedMillis;
+        return Duration.ofMillis(Math.max(0, millis));
+    }
+
+    private void requireNotPaused() {
+        if (pausedAt != null) {
+            throw new InvalidMoveException("Game " + id + " is paused; resume it first");
+        }
     }
 
     private void requireInProgress() {

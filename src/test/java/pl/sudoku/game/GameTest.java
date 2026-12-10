@@ -3,6 +3,7 @@ package pl.sudoku.game;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
@@ -82,6 +83,78 @@ class GameTest {
 
         assertThat(hinted).isEqualTo(last);
         assertThat(game.getStatus()).isEqualTo(GameStatus.SOLVED);
+    }
+
+    @Test
+    void playingTimeCountsFromTheStartWhileRunning() {
+        assertThat(game.playingTime(NOW.plusSeconds(90))).isEqualTo(Duration.ofSeconds(90));
+    }
+
+    @Test
+    void pausingStopsTheClock() {
+        game.pause(NOW.plusSeconds(30));
+
+        assertThat(game.isPaused()).isTrue();
+        assertThat(game.playingTime(NOW.plusSeconds(30))).isEqualTo(Duration.ofSeconds(30));
+        assertThat(game.playingTime(NOW.plusSeconds(600))).isEqualTo(Duration.ofSeconds(30));
+    }
+
+    @Test
+    void resumingLeavesThePausedTimeOut() {
+        game.pause(NOW.plusSeconds(30));
+        game.resume(NOW.plusSeconds(130));
+
+        assertThat(game.isPaused()).isFalse();
+        assertThat(game.playingTime(NOW.plusSeconds(150))).isEqualTo(Duration.ofSeconds(50));
+    }
+
+    @Test
+    void severalPausesAddUp() {
+        game.pause(NOW.plusSeconds(10));
+        game.resume(NOW.plusSeconds(20));
+        game.pause(NOW.plusSeconds(40));
+        game.resume(NOW.plusSeconds(100));
+
+        // 110 s on the wall clock minus 10 s and 60 s spent paused
+        assertThat(game.playingTime(NOW.plusSeconds(110))).isEqualTo(Duration.ofSeconds(40));
+    }
+
+    @Test
+    void pausingAndResumingTwiceChangesNothing() {
+        game.pause(NOW.plusSeconds(10));
+        game.pause(NOW.plusSeconds(50));
+        game.resume(NOW.plusSeconds(60));
+        game.resume(NOW.plusSeconds(90));
+
+        assertThat(game.playingTime(NOW.plusSeconds(100))).isEqualTo(Duration.ofSeconds(50));
+    }
+
+    @Test
+    void movesAndHintsAreRefusedWhilePaused() {
+        game.pause(NOW);
+
+        assertThatThrownBy(() -> game.place(0, 2, 4, NOW)).isInstanceOf(InvalidMoveException.class);
+        assertThatThrownBy(() -> game.hint(new SplittableRandom(1), NOW)).isInstanceOf(InvalidMoveException.class);
+
+        game.resume(NOW);
+        game.place(0, 2, 4, NOW);
+        assertThat(game.board().get(0, 2)).isEqualTo(4);
+    }
+
+    @Test
+    void aSolvedGameCannotBePausedAndKeepsItsFinalTime() {
+        fillAllButLast();
+        Cell last = lastEmptyCell();
+        Instant finish = NOW.plusSeconds(300);
+        game.place(last.row(), last.col(), solution.get(last.row(), last.col()), finish);
+
+        assertThatThrownBy(() -> game.pause(finish.plusSeconds(1))).isInstanceOf(InvalidMoveException.class);
+        assertThat(game.playingTime(finish.plusSeconds(1000))).isEqualTo(Duration.ofSeconds(300));
+    }
+
+    @Test
+    void aClockGoingBackwardsNeverGivesNegativeTime() {
+        assertThat(game.playingTime(NOW.minusSeconds(5))).isEqualTo(Duration.ZERO);
     }
 
     private void fillAllButLast() {

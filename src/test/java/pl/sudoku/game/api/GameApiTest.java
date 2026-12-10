@@ -194,6 +194,52 @@ class GameApiTest {
         return null;
     }
 
+    @Test
+    void newGamesAreRunningAndReportTheirPlayingTime() throws Exception {
+        UUID id = startGame();
+
+        mvc.perform(get("/api/games/{id}", id))
+                .andExpect(jsonPath("$.paused").value(false))
+                .andExpect(jsonPath("$.elapsedMillis").isNumber());
+    }
+
+    @Test
+    void pausedGameRefusesMovesAndHintsUntilResumed() throws Exception {
+        UUID id = startGame();
+        Cell empty = firstEmptyCell(games.findById(id).orElseThrow().puzzleBoard());
+
+        mvc.perform(post("/api/games/{id}/pause", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paused").value(true));
+        move(id, empty, 1)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Invalid move"));
+        mvc.perform(post("/api/games/{id}/hint", id)).andExpect(status().isConflict());
+        mvc.perform(get("/api/games/{id}", id)).andExpect(jsonPath("$.paused").value(true));
+
+        mvc.perform(post("/api/games/{id}/resume", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paused").value(false));
+        move(id, empty, 1).andExpect(status().isOk());
+    }
+
+    @Test
+    void pauseAndResumeAreIdempotent() throws Exception {
+        UUID id = startGame();
+
+        mvc.perform(post("/api/games/{id}/resume", id)).andExpect(jsonPath("$.paused").value(false));
+        mvc.perform(post("/api/games/{id}/pause", id)).andExpect(status().isOk());
+        mvc.perform(post("/api/games/{id}/pause", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paused").value(true));
+    }
+
+    @Test
+    void pauseAndResumeReturn404ForAnUnknownGame() throws Exception {
+        mvc.perform(post("/api/games/{id}/pause", UUID.randomUUID())).andExpect(status().isNotFound());
+        mvc.perform(post("/api/games/{id}/resume", UUID.randomUUID())).andExpect(status().isNotFound());
+    }
+
     /** The solution is not exposed by the API, so the test solves the puzzle itself. */
     private Board solutionOf(UUID id) {
         Board puzzle = games.findById(id).orElseThrow().puzzleBoard();

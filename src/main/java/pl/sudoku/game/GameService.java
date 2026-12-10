@@ -1,6 +1,7 @@
 package pl.sudoku.game;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
@@ -45,6 +46,23 @@ public class GameService {
         Game game = get(id);
         Cell cell = game.hint(random, clock.instant());
         return new HintResult(game, cell, game.board().get(cell.row(), cell.col()));
+    }
+
+    public Game pause(UUID id) {
+        Game game = get(id);
+        game.pause(clock.instant());
+        return game;
+    }
+
+    public Game resume(UUID id) {
+        Game game = get(id);
+        game.resume(clock.instant());
+        return game;
+    }
+
+    /** The server's current time, so responses can report the playing time of a running game. */
+    public Instant now() {
+        return clock.instant();
     }
 
     @Transactional(readOnly = true)
