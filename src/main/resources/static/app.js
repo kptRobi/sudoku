@@ -57,6 +57,8 @@ const api = {
     placeValue: (id, row, col, value) =>
         request("PUT", `/api/games/${encodeURIComponent(id)}/cells/${row}/${col}`, { value }),
     requestHint: (id) => request("POST", `/api/games/${encodeURIComponent(id)}/hint`),
+    pauseGame: (id) => request("POST", `/api/games/${encodeURIComponent(id)}/pause`),
+    resumeGame: (id) => request("POST", `/api/games/${encodeURIComponent(id)}/resume`),
     checkGame: (id) => request("GET", `/api/games/${encodeURIComponent(id)}/check`),
 };
 
@@ -88,7 +90,15 @@ const state = {
 const key = (row, col) => `${row},${col}`;
 const isSolved = () => state.game !== null && state.game.status === "SOLVED";
 const isGiven = (row, col) => state.game !== null && state.game.puzzle[row][col] !== 0;
-const canPlay = () => state.game !== null && !state.busy && !isSolved();
+const isPaused = () => state.game !== null && state.game.paused === true;
+const canPlay = () => state.game !== null && !state.busy && !isSolved() && !isPaused();
+
+// The server counts the playing time without pauses (elapsedMillis, as of the response). The browser only
+// adds the time since the response arrived while the game is running, so a wrong local clock changes nothing.
+function stamp(game) {
+    game.receivedAt = Date.now();
+    return game;
+}
 
 // The server lists every cell that clashes with another one in its row, column or box, so the
 // highlighting follows the whole board (every move, hints, a reload), not only the last move.
@@ -106,6 +116,7 @@ const el = {
     newGame: document.getElementById("new-game"),
     hint: document.getElementById("hint"),
     check: document.getElementById("check"),
+    pause: document.getElementById("pause"),
     notesToggle: document.getElementById("notes-toggle"),
     undo: document.getElementById("undo"),
     keypad: document.querySelector(".keypad"),
@@ -167,15 +178,14 @@ function formatTime(ms) {
     return hours > 0 ? `${hours}:${mmss}` : mmss;
 }
 
-// Time is derived from the server timestamps, so it survives a page refresh. A solved game
-// was last updated by the winning move, so updatedAt - createdAt is the solving time.
+// The time comes from the server, so it survives a page refresh and does not run while the game is
+// paused or solved.
 function elapsedMs() {
     if (!state.game) {
         return 0;
     }
-    const start = Date.parse(state.game.createdAt);
-    const end = isSolved() ? Date.parse(state.game.updatedAt) : Date.now();
-    return end - start;
+    const running = !isSolved() && !isPaused();
+    return state.game.elapsedMillis + (running ? Date.now() - state.game.receivedAt : 0);
 }
 
 function renderTimer() {
@@ -266,6 +276,9 @@ function render() {
     el.hint.disabled = !canPlay();
     el.check.disabled = !canPlay();
     el.keys.forEach((k) => (k.disabled = !canPlay()));
+    el.pause.disabled = state.game === null || state.busy || isSolved();
+    el.pause.textContent = isPaused() ? "Wznów" : "Pauza";
+    el.board.classList.toggle("paused", isPaused());
     el.notesToggle.disabled = !canPlay();
     el.notesToggle.setAttribute("aria-pressed", String(state.notesMode));
     el.keypad.classList.toggle("notes-mode", state.notesMode);
@@ -317,7 +330,7 @@ function forgetLocal(id) {
 }
 
 function setGame(game) {
-    state.game = game;
+    state.game = stamp(game);
     localStorage.setItem(STORAGE_KEY, game.id);
     el.difficulty.value = game.difficulty;
 }
@@ -376,6 +389,8 @@ async function restoreOrStart() {
         state.busy = false;
         if (isSolved()) {
             showMessage(`Ta gra jest już rozwiązana (czas ${formatTime(elapsedMs())}). Zacznij nową grę.`, "success");
+        } else if (isPaused()) {
+            showMessage("Wczytano zapisaną grę. Jest wstrzymana, kliknij „Wznów”.");
         } else {
             showMessage("Wczytano zapisaną grę.");
         }
@@ -418,7 +433,7 @@ function handleGameError(error) {
         enqueue(() => api.loadGame(id))
             .then((game) => {
                 if (state.game && state.game.id === id) {
-                    state.game = game;
+                    state.game = stamp(game);
                     render();
                 }
             })
@@ -457,7 +472,7 @@ function placeValue(value) {
             if (!state.game || state.game.id !== id) {
                 return; // a new game was started in the meantime
             }
-            state.game = response.game;
+            state.game = stamp(response.game);
             pushHistory({ type: "value", row, col, prev: current }, notesBefore);
             state.notes = Notes.afterPlace(state.notes, row, col, value);
             saveLocal();
@@ -521,7 +536,7 @@ function undo() {
             if (!state.game || state.game.id !== id) {
                 return;
             }
-            state.game = response.game;
+            state.game = stamp(response.game);
             state.notes = entry.notesBefore;
             state.mistakes.delete(key(entry.row, entry.col));
             state.hintCell = null;
@@ -549,7 +564,7 @@ function requestHint() {
             if (!state.game || state.game.id !== id) {
                 return;
             }
-            state.game = response.game;
+            state.game = stamp(response.game);
             const k = key(response.cell.row, response.cell.col);
             state.selected = { row: response.cell.row, col: response.cell.col };
             state.mistakes.delete(k);
@@ -588,6 +603,24 @@ function checkGame() {
             } else {
                 showMessage(`Błędne pola: ${count}. Zaznaczono je na czerwono.`, "error");
             }
+            render();
+        })
+        .catch(handleGameError);
+}
+
+function togglePause() {
+    if (!state.game || state.busy || isSolved()) {
+        return;
+    }
+    const id = state.game.id;
+    const resuming = isPaused();
+    enqueue(() => (resuming ? api.resumeGame(id) : api.pauseGame(id)))
+        .then((game) => {
+            if (!state.game || state.game.id !== id) {
+                return;
+            }
+            state.game = stamp(game);
+            showMessage(resuming ? "" : "Gra wstrzymana. Czas stoi, plansza jest ukryta.");
             render();
         })
         .catch(handleGameError);
@@ -682,6 +715,7 @@ function bindEvents() {
     el.keys.forEach((k) => k.addEventListener("click", () => placeValue(Number(k.dataset.value))));
     el.newGame.addEventListener("click", () => startNewGame(el.difficulty.value));
     el.hint.addEventListener("click", requestHint);
+    el.pause.addEventListener("click", togglePause);
     el.check.addEventListener("click", checkGame);
     el.notesToggle.addEventListener("click", toggleNotesMode);
     el.undo.addEventListener("click", undo);
@@ -696,7 +730,7 @@ buildBoard();
 bindEvents();
 render();
 setInterval(() => {
-    if (state.game && !isSolved()) {
+    if (state.game && !isSolved() && !isPaused()) {
         renderTimer();
     }
 }, 1000);

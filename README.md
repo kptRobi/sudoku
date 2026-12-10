@@ -40,8 +40,9 @@ The application serves a small web front end at http://localhost:8080/. It is pl
 - After each move the cells that clash with it (as returned by the API) are highlighted. The row, column and box of the selected cell and every cell with the same digit are highlighted too.
 - **Pencil marks and undo**: press **N** (or the *Notatki* button) to switch to notes mode, where digits toggle small candidate notes in empty cells; placing a digit clears that cell's notes and removes the digit from the notes in its row, column and box. **Ctrl+Z** (or *Cofnij*) undoes the last move or note change. Notes and the undo history live in `localStorage` only; the API is unchanged.
 - **Hint** fills one cell (`POST /hint`), **Check** marks wrong cells in red (`GET /check`).
+- **Pauza / Wznów** stops the clock on the server and hides the board; moves and hints are refused until you resume.
 - A timer, the number of hints and the number of empty cells are shown above the board; solving the puzzle shows a summary with your time and hints.
-- The game id is kept in `localStorage`, so refreshing the page continues the same game. The time is computed from the game's server timestamps, so it keeps running while the page is closed.
+- The game id is kept in `localStorage`, so refreshing the page continues the same game. The time is the playing time counted by the server (`elapsedMillis`, without pauses), so it keeps running while the page is closed unless the game is paused.
 - Errors such as an unknown game (for example after a restart with the in-memory database) or an unreachable server are shown above the board.
 
 ## API
