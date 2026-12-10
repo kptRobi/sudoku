@@ -108,6 +108,47 @@ class GameApiTest {
     }
 
     @Test
+    void gameResponseKeepsEveryConflictUntilItIsResolved() throws Exception {
+        UUID id = startGame();
+        Board puzzle = games.findById(id).orElseThrow().puzzleBoard();
+        mvc.perform(get("/api/games/{id}", id)).andExpect(jsonPath("$.conflicts", hasSize(0)));
+
+        // Two separate clashes, each with a given in the same row.
+        Cell first = emptyCellInRowWithAGiven(puzzle, 0);
+        Cell firstGiven = givenCellInRow(puzzle, first.row());
+        int firstValue = puzzle.get(firstGiven.row(), firstGiven.col());
+        Cell second = emptyCellInRowWithAGiven(puzzle, first.row() + 1);
+        Cell secondGiven = givenCellInRow(puzzle, second.row());
+        int secondValue = puzzle.get(secondGiven.row(), secondGiven.col());
+
+        move(id, first, firstValue)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.game.conflicts[?(@.row == %d && @.col == %d)]", first.row(), first.col()).exists())
+                .andExpect(jsonPath("$.game.conflicts[?(@.row == %d && @.col == %d)]", firstGiven.row(), firstGiven.col()).exists());
+
+        // The second move does not hide the first clash.
+        move(id, second, secondValue)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.game.conflicts[?(@.row == %d && @.col == %d)]", first.row(), first.col()).exists())
+                .andExpect(jsonPath("$.game.conflicts[?(@.row == %d && @.col == %d)]", second.row(), second.col()).exists());
+
+        // Reloading the game shows the same conflicts.
+        mvc.perform(get("/api/games/{id}", id))
+                .andExpect(jsonPath("$.conflicts[?(@.row == %d && @.col == %d)]", first.row(), first.col()).exists())
+                .andExpect(jsonPath("$.conflicts[?(@.row == %d && @.col == %d)]", second.row(), second.col()).exists());
+
+        // Clearing a cell removes only its own clash.
+        move(id, first, 0)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.game.conflicts[?(@.row == %d && @.col == %d)]", first.row(), first.col()).isEmpty())
+                .andExpect(jsonPath("$.game.conflicts[?(@.row == %d && @.col == %d)]", second.row(), second.col()).exists());
+
+        move(id, second, 0)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.game.conflicts", hasSize(0)));
+    }
+
+    @Test
     void hintRevealsOneCorrectCell() throws Exception {
         UUID id = startGame();
 
@@ -130,6 +171,27 @@ class GameApiTest {
         return mvc.perform(put("/api/games/{id}/cells/{row}/{col}", id, cell.row(), cell.col())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"value\": " + value + "}"));
+    }
+
+    private static Cell emptyCellInRowWithAGiven(Board puzzle, int fromRow) {
+        for (int r = fromRow; r < Board.SIZE; r++) {
+            Cell given = givenCellInRow(puzzle, r);
+            for (int c = 0; given != null && c < Board.SIZE; c++) {
+                if (puzzle.isEmpty(r, c)) {
+                    return new Cell(r, c);
+                }
+            }
+        }
+        throw new IllegalStateException("No row with both a given and an empty cell from row " + fromRow);
+    }
+
+    private static Cell givenCellInRow(Board puzzle, int row) {
+        for (int c = 0; c < Board.SIZE; c++) {
+            if (!puzzle.isEmpty(row, c)) {
+                return new Cell(row, c);
+            }
+        }
+        return null;
     }
 
     /** The solution is not exposed by the API, so the test solves the puzzle itself. */
