@@ -13,7 +13,7 @@ Built with Java 21 and Spring Boot 4.
 - **Game sessions**: place or clear values, get the list of conflicting cells after each move (and in every game response, so the web front end keeps highlighting all clashes), ask for a hint, check mistakes. A game switches to `SOLVED` when the board matches the solution.
 - **Errors as RFC 9457 problem details** (`404` unknown game, `409` move on a given cell or a finished game, `422` unsolvable puzzle, `400` invalid input).
 - **OpenAPI docs** with Swagger UI, health endpoint from Spring Boot Actuator.
-- **H2** in memory by default, **PostgreSQL** with the `postgres` profile.
+- **H2** in memory by default, **PostgreSQL** with the `postgres` profile. The schema is managed by **Flyway** migrations in `src/main/resources/db/migration`; Hibernate only validates it. Databases created by earlier versions are adopted automatically (baseline at version 1). Change the schema by adding a new `V<n>__description.sql`, never by editing an applied one.
 
 ## Running
 
@@ -99,7 +99,6 @@ GitHub Actions runs the full build and builds the Docker image on every push and
 
 ## Roadmap
 
-- Database migrations with Flyway instead of `ddl-auto`
 - Difficulty rating based on the solving techniques a puzzle needs, not only the number of givens
 - Pause the timer and keep the playing time on the server
 - Pencil marks (candidate notes) and undo in the web front end

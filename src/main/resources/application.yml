@@ -8,7 +8,11 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
+  flyway:
+    # Databases created by earlier versions (Hibernate ddl-auto) already hold the games table:
+    # adopt them as version 1 instead of failing on CREATE TABLE.
+    baseline-on-migrate: true
   mvc:
     problemdetails:
       enabled: true
