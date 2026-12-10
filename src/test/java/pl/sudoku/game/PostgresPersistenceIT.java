@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -25,6 +26,17 @@ class PostgresPersistenceIT {
 
     @Autowired
     GameRepository games;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Test
+    void flywayAppliedTheMigrationsAndHibernateValidatesTheSchema() {
+        Integer applied = jdbc.queryForObject(
+                "select count(*) from flyway_schema_history where success = true", Integer.class);
+
+        assertThat(applied).isGreaterThanOrEqualTo(1);
+    }
 
     @Test
     void storesAndReloadsAGame() {
