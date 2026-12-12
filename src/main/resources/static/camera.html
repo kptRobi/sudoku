@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sudoku – podgląd z kamery</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="camera.css">
+    <script src="scan.js" defer></script>
+    <script src="camera.js" defer></script>
+</head>
+<body>
+<main class="app">
+    <header class="app-header">
+        <h1>Sudoku z kamery</h1>
+        <a class="api-link" href="index.html">Wróć do gry</a>
+    </header>
+
+    <p class="help">Skieruj kamerę na wydrukowane lub narysowane sudoku. Gdy plansza zostanie odczytana, brakujące cyfry pojawią się na obrazie.
+        Trzymaj kartkę w całości w kadrze, przy dobrym świetle, najlepiej od góry.</p>
+
+    <section class="controls camera-controls" aria-label="Sterowanie kamerą">
+        <button type="button" id="start" class="btn btn-primary">Włącz kamerę</button>
+        <button type="button" id="stop" class="btn" disabled>Wyłącz</button>
+        <label class="btn" for="photo">Wczytaj zdjęcie</label>
+        <input type="file" id="photo" accept="image/*" hidden>
+        <button type="button" id="toggle-solution" class="btn" aria-pressed="true">Rozwiązanie: włączone</button>
+    </section>
+
+    <p id="camera-status" class="message" role="status" aria-live="polite">Kamera jest wyłączona.</p>
+
+    <div class="camera-stage" id="stage" hidden>
+        <video id="video" playsinline muted></video>
+        <img id="still" alt="Wczytane zdjęcie sudoku" hidden>
+        <canvas id="overlay"></canvas>
+    </div>
+
+    <p class="help">Obraz z kamery jest przetwarzany tylko w przeglądarce i nigdzie nie jest wysyłany. Do serwera trafia wyłącznie odczytana plansza (81 znaków), żeby ją rozwiązać.
+        Kamera działa na stronach https oraz na localhost; po zwykłym http w sieci lokalnej przeglądarka jej nie udostępni, ale „Wczytaj zdjęcie” działa zawsze.</p>
+</main>
+</body>
+</html>

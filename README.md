@@ -78,6 +78,11 @@ A move response contains the updated game and the cells that already hold the sa
 
 `tools/scanner` is a small Python tool that reads a puzzle from a photo or screenshot and can solve it with this API: `python -m sudoku_scan photo.jpg --solve`. See [tools/scanner/README.md](tools/scanner/README.md).
 
+## Live camera overlay
+Open `/camera.html` (link "Kamera" on the main page), turn the camera on and point it at a printed or drawn Sudoku: once the grid is read, the missing digits are drawn over the picture, following the perspective of the page. "Wczytaj zdjęcie" does the same for a photo from disk, which also works where the browser refuses the camera.
+
+Everything is plain JavaScript in the browser (`scan.js` finds the grid, flattens it and reads the digits by matching them against digits rendered from the fonts of the device; `camera.js` is the page). Frames never leave the browser; only the 81-character puzzle is sent to `POST /api/solver`, once per puzzle (read three times in a row, then cached). The browser allows the camera only on https or `localhost`.
+
 ## Design
 
 ```

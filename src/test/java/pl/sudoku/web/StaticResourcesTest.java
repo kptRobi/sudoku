@@ -61,6 +61,27 @@ class StaticResourcesTest {
     }
 
     @Test
+    void servesTheCameraPageAndItsScripts() throws Exception {
+        mvc.perform(get("/camera.html"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/html"))
+                .andExpect(content().string(containsString("<script src=\"scan.js\" defer></script>")))
+                .andExpect(content().string(containsString("<script src=\"camera.js\" defer></script>")))
+                .andExpect(content().string(containsString("id=\"overlay\"")));
+        mvc.perform(get("/scan.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/javascript"))
+                .andExpect(content().string(containsString("findGrid")));
+        mvc.perform(get("/camera.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/javascript"))
+                .andExpect(content().string(containsString("/api/solver")));
+        mvc.perform(get("/camera.css"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/css"));
+    }
+
+    @Test
     void servesTheStylesheet() throws Exception {
         mvc.perform(get("/style.css"))
                 .andExpect(status().isOk())

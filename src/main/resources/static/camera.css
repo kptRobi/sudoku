@@ -1,0 +1,38 @@
+.camera-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.camera-controls label.btn {
+    cursor: pointer;
+}
+
+.camera-stage {
+    position: relative;
+    width: 100%;
+    max-width: 720px;
+    margin: 0.75rem auto;
+    background: #000;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.camera-stage video,
+.camera-stage img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.camera-stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.camera-stage [hidden] {
+    display: none;
+}
