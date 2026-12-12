@@ -441,7 +441,8 @@ function handleGameError(error) {
     }
 }
 
-function placeValue(value) {
+// asNote: true/false forces notes on/off for this one press (Shift+digit); undefined follows the mode.
+function placeValue(value, asNote) {
     if (!canPlay()) {
         return;
     }
@@ -451,7 +452,7 @@ function placeValue(value) {
         return;
     }
     const current = state.game.board[row][col];
-    if (value !== 0 && state.notesMode) {
+    if (value !== 0 && (asNote === undefined ? state.notesMode : asNote)) {
         toggleNote(row, col, value, current);
         return;
     }
@@ -652,55 +653,61 @@ function select(row, col, focus) {
     }
 }
 
-const ARROWS = {
-    ArrowUp: [-1, 0],
-    ArrowDown: [1, 0],
-    ArrowLeft: [0, -1],
-    ArrowRight: [0, 1],
-};
+const Keys = window.SudokuKeys; // keys.js: pure key map of the board
+
+// Single-letter shortcuts are active only when the focus is on the board (or nowhere), so they
+// never fire while the user is on another control.
+function shortcutsActive(target) {
+    return target === document.body || el.board.contains(target);
+}
 
 function onKeyDown(event) {
-    if (el.dialog.open || event.altKey) {
+    if (el.dialog.open || event.defaultPrevented) {
         return;
     }
     const target = event.target;
-    if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
+    if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
         return;
     }
     if (!state.game) {
         return;
     }
-    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z") {
-        event.preventDefault();
-        undo();
+    const action = Keys.resolve(event, {
+        selected: state.selected,
+        notesMode: state.notesMode,
+        shortcuts: shortcutsActive(target),
+    });
+    if (action === null) {
         return;
     }
-    if (event.ctrlKey || event.metaKey) {
-        return;
-    }
-    if (event.key === "n" || event.key === "N") {
-        event.preventDefault();
-        if (canPlay()) {
-            toggleNotesMode();
-        }
-        return;
-    }
-    if (event.key in ARROWS) {
-        const [dr, dc] = ARROWS[event.key];
-        const row = Math.min(SIZE - 1, Math.max(0, state.selected.row + dr));
-        const col = Math.min(SIZE - 1, Math.max(0, state.selected.col + dc));
-        event.preventDefault();
-        select(row, col, true);
-        return;
-    }
-    if (/^[1-9]$/.test(event.key)) {
-        event.preventDefault();
-        placeValue(Number(event.key));
-        return;
-    }
-    if (event.key === "0" || event.key === "Backspace" || event.key === "Delete") {
-        event.preventDefault();
-        placeValue(0);
+    event.preventDefault();
+    switch (action.type) {
+        case "move":
+            select(action.row, action.col, true);
+            break;
+        case "digit":
+            placeValue(action.value, action.asNote);
+            break;
+        case "clear":
+            placeValue(0);
+            break;
+        case "undo":
+            undo();
+            break;
+        case "toggleNotes":
+            if (canPlay()) {
+                toggleNotesMode();
+            }
+            break;
+        case "hint":
+            requestHint();
+            break;
+        case "check":
+            checkGame();
+            break;
+        case "pause":
+            togglePause();
+            break;
     }
 }
 
