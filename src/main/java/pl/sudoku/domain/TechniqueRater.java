@@ -2,13 +2,14 @@ package pl.sudoku.domain;
 
 /**
  * Rates a puzzle by the human solving techniques it needs, from the simplest to the hardest:
- * naked singles, hidden singles, locked candidates (pointing and claiming) and naked pairs.
+ * naked singles, hidden singles, locked candidates (pointing and claiming), naked pairs, hidden pairs
+ * and X-Wing.
  * Whenever one of the simpler techniques makes progress it is used first, so the rating is the
  * hardest technique the puzzle cannot be solved without, among the ones known here.
  * A puzzle that gets stuck needs more advanced techniques or guessing.
  *
  * <p>Levels: {@code EASY} needs naked singles only, {@code MEDIUM} needs hidden singles, {@code HARD} needs
- * locked candidates, pairs or something beyond the known techniques.
+ * locked candidates, pairs, X-Wing or something beyond the known techniques.
  */
 public class TechniqueRater {
 
@@ -18,6 +19,8 @@ public class TechniqueRater {
         HIDDEN_SINGLE(Difficulty.MEDIUM),
         LOCKED_CANDIDATES(Difficulty.HARD),
         NAKED_PAIR(Difficulty.HARD),
+        HIDDEN_PAIR(Difficulty.HARD),
+        X_WING(Difficulty.HARD),
         /** None of the known techniques makes progress: advanced techniques or trial and error are needed. */
         BEYOND_KNOWN_TECHNIQUES(Difficulty.HARD);
 
@@ -49,6 +52,15 @@ public class TechniqueRater {
     private static final int ALL = 0b1111111110;
 
     public Rating rate(Board puzzle) {
+        return run(puzzle).rating();
+    }
+
+    /** The board after the known techniques have done all they can; for checking them against the solver. */
+    Board applyTechniques(Board puzzle) {
+        return run(puzzle).board();
+    }
+
+    private Outcome run(Board puzzle) {
         if (!puzzle.isConsistent()) {
             throw new IllegalArgumentException("Puzzle has repeated digits");
         }
@@ -58,14 +70,21 @@ public class TechniqueRater {
         while (!state.isSolved()) {
             Technique used = state.step();
             if (used == null) {
-                return new Rating(Technique.BEYOND_KNOWN_TECHNIQUES, false, steps);
+                return new Outcome(new Rating(Technique.BEYOND_KNOWN_TECHNIQUES, false, steps), state);
             }
             if (used.compareTo(hardest) > 0) {
                 hardest = used;
             }
             steps++;
         }
-        return new Rating(hardest, true, steps);
+        return new Outcome(new Rating(hardest, true, steps), state);
+    }
+
+    private record Outcome(Rating rating, State state) {
+
+        Board board() {
+            return state.toBoard();
+        }
     }
 
     /** Candidates of every cell as bit masks (bit d set = digit d is possible). */
@@ -82,6 +101,14 @@ public class TechniqueRater {
                     place(i, value);
                 }
             }
+        }
+
+        Board toBoard() {
+            Board board = Board.empty();
+            for (int i = 0; i < Board.CELLS; i++) {
+                board = board.with(i / Board.SIZE, i % Board.SIZE, values[i]);
+            }
+            return board;
         }
 
         boolean isSolved() {
@@ -109,6 +136,12 @@ public class TechniqueRater {
             }
             if (nakedPair()) {
                 return Technique.NAKED_PAIR;
+            }
+            if (hiddenPair()) {
+                return Technique.HIDDEN_PAIR;
+            }
+            if (xWing()) {
+                return Technique.X_WING;
             }
             return null;
         }
@@ -226,6 +259,88 @@ public class TechniqueRater {
                 }
             }
             return false;
+        }
+
+        /** Two digits that fit only the same two cells of a unit: every other candidate of those cells goes. */
+        private boolean hiddenPair() {
+            for (int[] unit : UNITS) {
+                for (int d1 = 1; d1 <= 8; d1++) {
+                    int[] first = cellsWith(unit, d1);
+                    if (first.length != 2) {
+                        continue;
+                    }
+                    for (int d2 = d1 + 1; d2 <= 9; d2++) {
+                        int[] second = cellsWith(unit, d2);
+                        if (second.length != 2 || first[0] != second[0] || first[1] != second[1]) {
+                            continue;
+                        }
+                        boolean progress = false;
+                        for (int cell : first) {
+                            for (int digit = 1; digit <= 9; digit++) {
+                                if (digit != d1 && digit != d2) {
+                                    progress |= eliminate(cell, digit);
+                                }
+                            }
+                        }
+                        if (progress) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        /**
+         * A digit that fits exactly the same two columns in two rows (or the same two rows in two columns)
+         * must take one corner on each diagonal, so it goes from the rest of those two columns (rows).
+         */
+        private boolean xWing() {
+            for (int digit = 1; digit <= 9; digit++) {
+                if (xWing(digit, 0, 9) || xWing(digit, 9, 0)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** {@code base} is the first unit of the base lines (0 = rows, 9 = columns); {@code cover} that of the cover lines. */
+        private boolean xWing(int digit, int base, int cover) {
+            for (int i = 0; i < 8; i++) {
+                int[] a = cellsWith(UNITS[base + i], digit);
+                if (a.length != 2) {
+                    continue;
+                }
+                for (int j = i + 1; j < 9; j++) {
+                    int[] b = cellsWith(UNITS[base + j], digit);
+                    if (b.length != 2 || !sameCoverLines(a, b, base)) {
+                        continue;
+                    }
+                    boolean progress = false;
+                    for (int cell : a) {
+                        int line = base == 0 ? cell % 9 : cell / 9;
+                        for (int other : UNITS[cover + line]) {
+                            if (other != a[0] && other != a[1] && other != b[0] && other != b[1]) {
+                                progress |= eliminate(other, digit);
+                            }
+                        }
+                    }
+                    if (progress) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static boolean sameCoverLines(int[] a, int[] b, int base) {
+            int divisor = base == 0 ? 1 : 9;
+            for (int k = 0; k < 2; k++) {
+                if (a[k] / divisor % 9 != b[k] / divisor % 9) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private int[] cellsWith(int[] unit, int digit) {
