@@ -11,6 +11,7 @@ Aplikacja do gry w sudoku: serwer REST (Java 21, Spring Boot 4) z wbudowanym fro
 - [Frontend w przeglądarce](#frontend-w-przeglądarce)
 - [API](#api)
 - [Generator i rater trudności](#generator-i-rater-trudności)
+- [Podgląd z kamery](#podgląd-z-kamery)
 - [Skaner zdjęć](#skaner-zdjęć)
 - [Baza danych i migracje Flyway](#baza-danych-i-migracje-flyway)
 - [Struktura repozytorium](#struktura-repozytorium)
@@ -131,6 +132,12 @@ Odpowiedź gry zawiera m.in. `puzzle` (oryginalna łamigłówka), `board` (bież
 Pole `rating` w odpowiedziach `/api/solver` i gier ma postać `{"level": ..., "hardestTechnique": ..., "solvedByTechniques": ...}`.
 
 **Generator** (`PuzzleGenerator`) buduje pełną planszę, usuwa z niej pola tak, żeby rozwiązanie zostało jedyne, i startuje od docelowej liczby podpowiedzi: około 40 dla EASY, 32 dla MEDIUM i 26 dla HARD. Potem losuje od nowa, aż ocena rateru zgadza się z żądanym poziomem. Dzięki temu gra o poziomie EASY ma w praktyce ocenę EASY (po 100 nieudanych próbach generator oddaje ostatnią łamigłówkę mimo wszystko).
+
+## Podgląd z kamery
+
+Strona `/camera.html` (link „Kamera” na stronie głównej) pokazuje obraz z kamery i na żywo nakłada na niego rozwiązanie. Kierujesz kamerę na wydrukowane lub narysowane sudoku, a gdy plansza zostanie odczytana, brakujące cyfry pojawiają się na obrazie, ustawione zgodnie z perspektywą kartki. „Wczytaj zdjęcie” robi to samo dla pliku, także tam, gdzie przeglądarka nie daje kamery.
+
+Całość to czysty JavaScript w przeglądarce: `scan.js` znajduje siatkę, prostuje ją i rozpoznaje cyfry, dopasowując je do cyfr wyrenderowanych czcionkami urządzenia, a `camera.js` jest samą stroną. Obraz z kamery nie opuszcza przeglądarki, do `POST /api/solver` trafia tylko odczytana plansza (81 znaków), raz na planszę (po trzech identycznych odczytach z rzędu, potem z pamięci podręcznej). Przeglądarka udostępnia kamerę tylko na https lub `localhost`. Testy: `src/test/js/scan.test.js` (obrazy syntetyczne); działanie na prawdziwej kamerze nie było jeszcze sprawdzane.
 
 ## Skaner zdjęć
 
