@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="style.css">
     <script src="notes.js" defer></script>
     <script src="a11y.js" defer></script>
+    <script src="keys.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 <body>
@@ -30,8 +31,8 @@
         <button type="button" id="hint" class="btn">Podpowiedź</button>
         <button type="button" id="check" class="btn">Sprawdź</button>
         <button type="button" id="pause" class="btn">Pauza</button>
-        <button type="button" id="notes-toggle" class="btn" aria-pressed="false" title="Klawisz N">Notatki</button>
-        <button type="button" id="undo" class="btn" title="Ctrl+Z" disabled>Cofnij</button>
+        <button type="button" id="notes-toggle" class="btn" aria-pressed="false" title="Klawisz N" aria-keyshortcuts="N">Notatki</button>
+        <button type="button" id="undo" class="btn" title="Ctrl+Z" aria-keyshortcuts="Control+Z" disabled>Cofnij</button>
     </section>
 
     <section class="stats" aria-label="Statystyki gry">
@@ -58,7 +59,7 @@
         <button type="button" class="key key-clear" data-value="0" aria-label="Wyczyść pole">Wyczyść</button>
     </section>
 
-    <p id="help" class="help">Klawiatura: cyfry 1–9 wpisują, Backspace, Delete lub 0 czyści, strzałki przesuwają zaznaczenie. N włącza tryb notatek (małe cyfry w pustych polach), Ctrl+Z cofa ostatni ruch.</p>
+    <p id="help" class="help">Klawiatura: strzałki przesuwają zaznaczenie (Ctrl+strzałka o cały kwadrat, Home/End i PageUp/PageDown na brzeg wiersza i kolumny), cyfry 1–9 wpisują, Shift+cyfra dodaje notatkę, Backspace, Delete lub 0 czyści, Ctrl+Z cofa. Na planszy: N tryb notatek (Esc wychodzi), H podpowiedź, C sprawdź, P pauza.</p>
 </main>
 
 <dialog id="solved-dialog" class="dialog" aria-labelledby="solved-title">

@@ -39,6 +39,15 @@ class SolverApiTest {
     }
 
     @Test
+    void ratesAPuzzleThatNeedsAnXWingAsHard() throws Exception {
+        solve("100070000086000000003000240007201009000000500200004000070100032001007905009602001")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rating.level").value("HARD"))
+                .andExpect(jsonPath("$.rating.hardestTechnique").value("X_WING"))
+                .andExpect(jsonPath("$.rating.solvedByTechniques").value(true));
+    }
+
+    @Test
     void flagsPuzzlesWithManySolutions() throws Exception {
         solve("0".repeat(81))
                 .andExpect(status().isOk())
