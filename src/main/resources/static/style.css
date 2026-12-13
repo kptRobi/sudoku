@@ -355,8 +355,15 @@ select,
         min-height: 3rem;
     }
 
+    /* Hidden on screen (touch has no keyboard) but still read by screen readers via aria-describedby */
     .help {
-        display: none;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
     }
 }
 
@@ -435,4 +442,14 @@ select,
 
 .board.paused .cell .note {
     visibility: hidden;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }

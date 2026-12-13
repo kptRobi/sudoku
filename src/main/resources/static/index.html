@@ -7,6 +7,7 @@
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="style.css">
     <script src="notes.js" defer></script>
+    <script src="a11y.js" defer></script>
     <script src="keys.js" defer></script>
     <script src="app.js" defer></script>
 </head>
@@ -35,14 +36,15 @@
     </section>
 
     <section class="stats" aria-label="Statystyki gry">
-        <div class="stat"><span class="stat-label">Czas</span><span id="timer" class="stat-value">00:00</span></div>
+        <div class="stat"><span class="stat-label">Czas</span><span id="timer" class="stat-value" role="timer" aria-live="off">00:00</span></div>
         <div class="stat"><span class="stat-label">Podpowiedzi</span><span id="hints-used" class="stat-value">0</span></div>
         <div class="stat"><span class="stat-label">Puste pola</span><span id="empty-cells" class="stat-value">–</span></div>
     </section>
 
     <p id="message" class="message" role="status" aria-live="polite"></p>
+    <p id="sr-announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
 
-    <div id="board" class="board" role="grid" aria-label="Plansza Sudoku 9 na 9" aria-busy="true"></div>
+    <div id="board" class="board" role="grid" aria-label="Plansza Sudoku 9 na 9" aria-rowcount="9" aria-colcount="9" aria-describedby="help" aria-busy="true"></div>
 
     <section class="keypad" aria-label="Klawiatura ekranowa">
         <button type="button" class="key" data-value="1" aria-label="Wpisz 1">1</button>
@@ -57,7 +59,7 @@
         <button type="button" class="key key-clear" data-value="0" aria-label="Wyczyść pole">Wyczyść</button>
     </section>
 
-    <p class="help">Klawiatura: strzałki przesuwają zaznaczenie (Ctrl+strzałka o cały kwadrat, Home/End i PageUp/PageDown na brzeg wiersza i kolumny), cyfry 1–9 wpisują, Shift+cyfra dodaje notatkę, Backspace, Delete lub 0 czyści, Ctrl+Z cofa. Na planszy: N tryb notatek (Esc wychodzi), H podpowiedź, C sprawdź, P pauza.</p>
+    <p id="help" class="help">Klawiatura: strzałki przesuwają zaznaczenie (Ctrl+strzałka o cały kwadrat, Home/End i PageUp/PageDown na brzeg wiersza i kolumny), cyfry 1–9 wpisują, Shift+cyfra dodaje notatkę, Backspace, Delete lub 0 czyści, Ctrl+Z cofa. Na planszy: N tryb notatek (Esc wychodzi), H podpowiedź, C sprawdź, P pauza.</p>
 </main>
 
 <dialog id="solved-dialog" class="dialog" aria-labelledby="solved-title">

@@ -5,6 +5,7 @@
 const SIZE = 9;
 const STORAGE_KEY = "sudoku.gameId";
 const NOTES_PREFIX = "sudoku.notes.";
+const A11y = window.SudokuA11y; // a11y.js: texts for screen readers
 const Notes = window.SudokuNotes; // notes.js: pure helpers for pencil marks and the undo history
 const DIFFICULTY_LABELS = { EASY: "Easy", MEDIUM: "Medium", HARD: "Hard" };
 
@@ -124,6 +125,7 @@ const el = {
     hintsUsed: document.getElementById("hints-used"),
     emptyCells: document.getElementById("empty-cells"),
     message: document.getElementById("message"),
+    announce: document.getElementById("sr-announce"),
     keys: Array.from(document.querySelectorAll(".key")),
     dialog: document.getElementById("solved-dialog"),
     dialogSummary: document.getElementById("solved-summary"),
@@ -137,6 +139,7 @@ function buildBoard() {
     for (let row = 0; row < SIZE; row++) {
         const rowEl = document.createElement("div");
         rowEl.setAttribute("role", "row");
+        rowEl.setAttribute("aria-rowindex", String(row + 1));
         rowEl.className = "board-row";
         cells.push([]);
         for (let col = 0; col < SIZE; col++) {
@@ -144,6 +147,7 @@ function buildBoard() {
             cell.type = "button";
             cell.className = `cell r${row} c${col}`;
             cell.setAttribute("role", "gridcell");
+            cell.setAttribute("aria-colindex", String(col + 1));
             cell.dataset.row = row;
             cell.dataset.col = col;
             cell.tabIndex = -1;
@@ -157,6 +161,13 @@ function buildBoard() {
 function showMessage(text, kind) {
     el.message.textContent = text || "";
     el.message.className = "message" + (kind ? ` ${kind}` : "");
+}
+
+// Short status for screen readers in a separate live region, so the visible message stays clean.
+function announce(text) {
+    el.announce.textContent = "";
+    // Clearing first makes a repeated identical text be read again.
+    setTimeout(() => (el.announce.textContent = text), 50);
 }
 
 function showError(error) {
@@ -206,24 +217,6 @@ function renderCellContent(cell, value, noteDigits) {
     }
 }
 
-function cellLabel(row, col, value, classes, noteDigits) {
-    const parts = [`Wiersz ${row + 1}, kolumna ${col + 1}`];
-    parts.push(value === 0 ? "puste" : `cyfra ${value}`);
-    if (noteDigits && noteDigits.length > 0) {
-        parts.push(`notatki: ${noteDigits.join(", ")}`);
-    }
-    if (classes.has("given")) {
-        parts.push("z łamigłówki");
-    }
-    if (classes.has("conflict")) {
-        parts.push("konflikt");
-    }
-    if (classes.has("mistake")) {
-        parts.push("błędna cyfra");
-    }
-    return parts.join(", ");
-}
-
 function render() {
     const game = state.game;
     const { row: selRow, col: selCol } = state.selected;
@@ -261,7 +254,14 @@ function render() {
             const noteDigits = value === 0 && game ? Notes.get(state.notes, row, col) : [];
             renderCellContent(cell, value, noteDigits);
             cell.classList.toggle("has-notes", noteDigits.length > 0);
-            cell.setAttribute("aria-label", cellLabel(row, col, value, classes, noteDigits));
+            cell.setAttribute(
+                "aria-label",
+                A11y.cellLabel(
+                    row, col, value,
+                    { given: classes.has("given"), conflict: classes.has("conflict"), mistake: classes.has("mistake") },
+                    noteDigits, isPaused()
+                )
+            );
             cell.setAttribute("aria-selected", String(row === selRow && col === selCol));
             cell.setAttribute("aria-readonly", String(!game || isGiven(row, col) || isSolved()));
             cell.tabIndex = row === selRow && col === selCol ? 0 : -1;
@@ -275,7 +275,10 @@ function render() {
     el.newGame.disabled = state.busy;
     el.hint.disabled = !canPlay();
     el.check.disabled = !canPlay();
-    el.keys.forEach((k) => (k.disabled = !canPlay()));
+    el.keys.forEach((k) => {
+        k.disabled = !canPlay();
+        k.setAttribute("aria-label", A11y.keyLabel(Number(k.dataset.value), state.notesMode));
+    });
     el.pause.disabled = state.game === null || state.busy || isSolved();
     el.pause.textContent = isPaused() ? "Wznów" : "Pauza";
     el.board.classList.toggle("paused", isPaused());
@@ -460,6 +463,7 @@ function placeValue(value, asNote) {
         pushHistory({ type: "note", row, col });
         state.notes = Notes.clearCell(state.notes, row, col);
         saveLocal();
+        announce(A11y.announceChange("clearNotes", row, col));
         render();
         return;
     }
@@ -477,6 +481,7 @@ function placeValue(value, asNote) {
             pushHistory({ type: "value", row, col, prev: current }, notesBefore);
             state.notes = Notes.afterPlace(state.notes, row, col, value);
             saveLocal();
+            announce(A11y.announceChange("place", row, col, value));
             const k = key(row, col);
             state.mistakes.delete(k);
             state.hintCell = null;
@@ -505,6 +510,7 @@ function toggleNote(row, col, digit, current) {
     pushHistory({ type: "note", row, col });
     state.notes = Notes.toggle(state.notes, row, col, digit);
     saveLocal();
+    announce(`${A11y.announceChange("note", row, col)}: ${Notes.get(state.notes, row, col).join(", ") || "brak"}`);
     render();
 }
 
@@ -543,6 +549,7 @@ function undo() {
             state.hintCell = null;
             saveLocal();
             showMessage("Cofnięto ruch.");
+            announce(A11y.announceChange("undo", entry.row, entry.col));
             render();
         })
         .catch((error) => {
