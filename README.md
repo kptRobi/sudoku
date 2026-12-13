@@ -25,7 +25,7 @@ Aplikacja do gry w sudoku: serwer REST (Java 21, Spring Boot 4) z wbudowanym fro
 - **Rozgrywki**: wpisywanie i kasowanie cyfr, lista kolidujących pól po każdym ruchu, podpowiedzi, sprawdzanie błędów, pauza z czasem liczonym na serwerze. Rozwiązanie nigdy nie jest zwracane przez API gier.
 - **Frontend** bez frameworka i bez kroku budowania, z notatkami ołówkiem i cofaniem ruchów.
 - **PDF do wydruku**: po 4 łamigłówki na stronie, a na końcu rozwiązania.
-- **Błędy** zwracane jako RFC 9457 (`ProblemDetail`): `400` błędne dane, `404` nieznana gra, `409` ruch na polu danym z góry lub w zakończonej/wstrzymanej grze, `422` łamigłówka bez rozwiązania.
+- **Błędy** zwracane jako RFC 9457 (`ProblemDetail`): `400` błędne dane, `404` nieznana gra, `409` ruch na polu danym z góry lub w zakończonej/wstrzymanej grze, `422` łamigłówka bez rozwiązania, `500` nieoczekiwany błąd (bez szczegółów wewnętrznych).
 - **Dokumentacja OpenAPI** (Swagger UI) oraz endpoint zdrowia z Actuatora.
 - **H2** w pamięci domyślnie, **PostgreSQL** z profilem `postgres`.
 
@@ -70,7 +70,8 @@ java -jar target/sudoku-*.jar
 Pod adresem http://localhost:8080/ działa prosty interfejs w czystym HTML, CSS i JavaScripcie (`src/main/resources/static`). Korzysta wyłącznie z API gier, więc nigdy nie zna rozwiązania.
 
 - Wybierz poziom (Easy, Medium, Hard) i zacznij nową grę. Pola z łamigłówki są zablokowane i pogrubione, Twoje cyfry są niebieskie.
-- Cyfry **1-9** wpisują wartość, **Backspace**, **Delete** lub **0** kasują, **strzałki** przesuwają zaznaczenie. Na telefonie służy do tego ekranowa klawiatura.
+- Cyfry **1-9** wpisują wartość, **Backspace**, **Delete** lub **0** kasują. **Strzałki** przesuwają zaznaczenie o jedno pole, **Ctrl+strzałka** o cały blok 3x3, **Home/End** idą na brzeg wiersza (z Ctrl: planszy), a **PageUp/PageDown** na górę i dół kolumny. Na telefonie służy do tego ekranowa klawiatura.
+- Skróty na planszy: **N** tryb notatek (**Esc** z niego wychodzi), **H** podpowiedź, **C** sprawdzenie, **P** pauza. **Shift+cyfra** wstawia notatkę niezależnie od trybu. Logika klawiszy jest w `keys.js`.
 - Pola, które kolidują z ruchem (według API), są podświetlone. Podświetlany jest też wiersz, kolumna i blok zaznaczonego pola oraz wszystkie pola z tą samą cyfrą.
 - **Notatki i cofanie**: klawisz **N** (lub przycisk *Notatki*) przełącza tryb notatek, w którym cyfry włączają i wyłączają małe kandydatki w pustych polach. Wpisanie cyfry czyści notatki w tym polu i usuwa tę cyfrę z notatek w jego wierszu, kolumnie i bloku. **Ctrl+Z** (lub *Cofnij*) cofa ostatni ruch lub zmianę notatek. Notatki i historia są tylko w `localStorage`, API ich nie zna.
 - **Podpowiedź** wpisuje jedno pole (`POST /hint`), **Sprawdź** zaznacza błędne pola na czerwono (`GET /check`).
@@ -124,7 +125,7 @@ Odpowiedź gry zawiera m.in. `puzzle` (oryginalna łamigłówka), `board` (bież
 |---|---|
 | Naked single (jedyny kandydat w polu) | `EASY` |
 | Hidden single (jedyne miejsce dla cyfry w wierszu, kolumnie lub bloku) | `MEDIUM` |
-| Locked candidates (pointing i claiming), naked pair | `HARD` |
+| Locked candidates (pointing i claiming), naked pair, hidden pair, X-Wing | `HARD` |
 | `BEYOND_KNOWN_TECHNIQUES`: znane techniki utknęły, potrzebne zaawansowane techniki lub zgadywanie | `HARD` |
 
 Pole `rating` w odpowiedziach `/api/solver` i gier ma postać `{"level": ..., "hardestTechnique": ..., "solvedByTechniques": ...}`.
@@ -172,7 +173,7 @@ Zasady:
 │   ├── print      generowanie PDF do wydruku
 │   └── common     mapowanie wyjątków na ProblemDetail, RatingResponse
 ├── src/main/resources
-│   ├── static     frontend: index.html, style.css, app.js, notes.js
+│   ├── static     frontend: index.html, style.css, app.js, notes.js, keys.js
 │   ├── db/migration  migracje Flyway
 │   └── application*.yml  konfiguracja (domyślna H2, profil postgres)
 ├── src/test       testy Javy (JUnit 5) oraz src/test/js (node:test)
@@ -193,13 +194,13 @@ Zasady projektu:
 ```bash
 ./mvnw verify          # wszystko: testy jednostkowe, API i integracyjne
 ./mvnw test            # tylko testy jednostkowe i API
-node --test 'src/test/js/*.test.js'     # logika notatek i cofania (Node 20+)
+node --test 'src/test/js/*.test.js'     # logika notatek, cofania i klawiszy (Node 20+)
 
 cd tools/scanner && python -m pytest -q   # testy skanera (po pip install -r requirements.txt)
 ```
 
 - Testy jednostkowe planszy, solvera, generatora, rateru i reguł gry.
-- Testy API na MockMvc, które rozgrywają całą grę aż do `SOLVED`, oraz test obecności statycznych plików frontendu.
+- Testy API na MockMvc, które rozgrywają całą grę aż do `SOLVED`, test pauzy i czasu gry ze sterowanym zegarem, testy formatu błędów (`ProblemDetail`) oraz test obecności statycznych plików frontendu.
 - `SchemaMigrationTest` sprawdza migracje Flyway, a `PostgresPersistenceIT` uruchamia się na prawdziwym PostgreSQL przez Testcontainers. Testy `*IT` są pomijane bez Dockera, a w CI zawsze się wykonują.
 - Testy skanera rysują syntetyczne zdjęcia (czyste, w perspektywie z szumem, samą siatkę, czcionką TrueType, pustą siatkę).
 
@@ -207,5 +208,5 @@ GitHub Actions przy każdym pushu i pull requeście uruchamia testy frontendu, `
 
 ## Plany
 
-- Więcej technik w raterze (hidden pairs, X-Wing), żeby rozróżnić łamigłówki, które dziś mają ocenę `HARD`.
+- Więcej technik w raterze (np. Y-Wing, swordfish), żeby rozróżnić łamigłówki, które dziś mają ocenę `HARD` (wszystkie zostają na poziomie `HARD`).
 - Skaner wymaga jeszcze strojenia na prawdziwych zdjęciach.

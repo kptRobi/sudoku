@@ -64,6 +64,55 @@ class TechniqueRaterTest {
     }
 
     @Test
+    void aPuzzleThatNeedsHiddenPairsIsHard() {
+        Rating rating = rater.rate(Board.parse(
+                "000600340000940076000000000002500060060800401000130050073409005200000700096001000"));
+
+        assertThat(rating.solved()).isTrue();
+        assertThat(rating.hardest()).isEqualTo(Technique.HIDDEN_PAIR);
+        assertThat(rating.level()).isEqualTo(Difficulty.HARD);
+    }
+
+    @Test
+    void aPuzzleThatNeedsAnXWingIsHard() {
+        Rating rating = rater.rate(Board.parse(
+                "100070000086000000003000240007201009000000500200004000070100032001007905009602001"));
+
+        assertThat(rating.solved()).isTrue();
+        assertThat(rating.hardest()).isEqualTo(Technique.X_WING);
+        assertThat(rating.level()).isEqualTo(Difficulty.HARD);
+    }
+
+    @Test
+    void anotherPuzzleThatNeedsAnXWingIsHard() {
+        Rating rating = rater.rate(Board.parse(
+                "520010043060800700009005000000357006000000080000000400001900050070030064000008109"));
+
+        assertThat(rating.solved()).isTrue();
+        assertThat(rating.hardest()).isEqualTo(Technique.X_WING);
+    }
+
+    @Test
+    void techniquesNeverPlaceADigitThatDiffersFromTheSolution() {
+        var solver = new SudokuSolver();
+        var generator = new PuzzleGenerator(solver, RandomGeneratorFactory.of("L64X128MixRandom").create(11));
+        for (int i = 0; i < 150; i++) {
+            Board puzzle = generator.generate(Difficulty.HARD).board();
+            Board solution = solver.solve(puzzle).orElseThrow();
+
+            Board applied = rater.applyTechniques(puzzle);
+
+            for (int cell = 0; cell < Board.CELLS; cell++) {
+                int value = applied.get(cell / Board.SIZE, cell % Board.SIZE);
+                if (value != 0) {
+                    assertThat(value).as("cell %d of %s", cell, puzzle.asText())
+                            .isEqualTo(solution.get(cell / Board.SIZE, cell % Board.SIZE));
+                }
+            }
+        }
+    }
+
+    @Test
     void aPuzzleBeyondTheKnownTechniquesIsHard() {
         Rating rating = rater.rate(Board.parse(
                 "8..........36......7..9.2...5...7.......457.....1...3...1....68..85...1..9....4.."));
