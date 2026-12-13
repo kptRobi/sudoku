@@ -3,22 +3,23 @@
     --surface: #ffffff;
     --text: #1f2933;
     --muted: #52606d;
-    --line: #9aa5b1;
+    --line: #6b7785;
     --line-strong: #1f2933;
     --primary: #2457c5;
     --primary-text: #ffffff;
     --given-bg: #e4e7eb;
     --given-text: #1f2933;
-    --user-text: #1d4ed8;
+    --user-text: #1e3a8a;
     --peer-bg: #e8eefc;
     --same-bg: #c7d6f7;
     --selected-bg: #9fb9f0;
     --conflict-bg: #fde68a;
     --conflict-text: #92400e;
     --mistake-bg: #fecaca;
-    --mistake-text: #b91c1c;
+    --mistake-text: #991b1b;
     --hint-bg: #bbf7d0;
-    --focus: #f59e0b;
+    --focus: #0b1f4d;
+    --given-peer-bg: #d5dcf0;
     --error: #b91c1c;
     --success: #15803d;
     --board-size: min(92vw, 480px);
@@ -115,6 +116,8 @@ select,
 :focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
+    /* White halo keeps the ring visible on dark and coloured backgrounds too */
+    box-shadow: 0 0 0 2px #ffffff;
 }
 
 /* Stats */
@@ -225,7 +228,7 @@ select,
 }
 
 .cell.given.peer {
-    background: #d5dcf0;
+    background: var(--given-peer-bg);
 }
 
 .cell.same-value {
@@ -236,9 +239,11 @@ select,
     background: var(--selected-bg);
 }
 
+/* Conflicts and mistakes are not shown by colour alone: an inner frame and an underline too */
 .cell.conflict {
     background: var(--conflict-bg);
     color: var(--conflict-text);
+    box-shadow: inset 0 0 0 2px var(--conflict-text);
 }
 
 .cell.mistake {
@@ -254,6 +259,7 @@ select,
 
 .cell:focus-visible {
     outline-offset: -3px;
+    box-shadow: inset 0 0 0 5px #ffffff;
     z-index: 1;
 }
 
@@ -354,6 +360,34 @@ select,
     }
 }
 
+@media (max-width: 600px) {
+    /* Touch targets of at least 44px */
+    select,
+    .btn {
+        min-height: 2.75rem;
+    }
+}
+
+@media (forced-colors: active) {
+    .cell.selected {
+        outline: 3px solid Highlight;
+        outline-offset: -3px;
+    }
+
+    .cell.peer,
+    .cell.same-value {
+        outline: 1px dashed CanvasText;
+        outline-offset: -2px;
+    }
+}
+
+@media (prefers-contrast: more) {
+    :root {
+        --line: #1f2933;
+        --muted: #1f2933;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .cell.hint {
         animation: none;
@@ -375,7 +409,7 @@ select,
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: clamp(0.5rem, 1.6vw, 0.75rem);
+    font-size: clamp(0.6rem, 2.8vw, 0.8rem);
     line-height: 1;
     color: var(--given-text);
     opacity: 0.8;
