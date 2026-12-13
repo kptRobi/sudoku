@@ -1,8 +1,58 @@
 # Sudoku
 
 [![CI](https://github.com/kptRobi/sudoku/actions/workflows/ci.yml/badge.svg)](https://github.com/kptRobi/sudoku/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4-6DB33F)
+![Flyway](https://img.shields.io/badge/Flyway-migracje-CC0200)
 
-Aplikacja do gry w sudoku: serwer REST (Java 21, Spring Boot 4) z wbudowanym frontendem w przeglądarce. Generuje łamigłówki o jednym rozwiązaniu, zapisuje rozgrywki w bazie, sprawdza ruchy, podpowiada, rozwiązuje dowolne sudoku, ocenia jego trudność z punktu widzenia człowieka i przygotowuje PDF do wydruku. Osobne narzędzie w Pythonie (`tools/scanner`) odczytuje łamigłówkę ze zdjęcia.
+Pełna aplikacja do gry w sudoku: serwer REST w **Javie 21 i Spring Boot 4** z wbudowanym frontendem w czystym JavaScripcie. Generuje łamigłówki o jednym rozwiązaniu, **ocenia ich trudność tak, jak zrobiłby to człowiek** (techniki rozwiązywania, nie sama liczba podpowiedzi), zapisuje rozgrywki w bazie, rozwiązuje dowolne sudoku, drukuje PDF i potrafi **nałożyć rozwiązanie na obraz z kamery**.
+
+<p align="center">
+  <img src="docs/gra.png" alt="Gra w przeglądarce: plansza z notatkami ołówkiem i panelem czasu" width="360">
+  <img src="docs/kamera.png" alt="Podgląd z kamery: odczytana plansza z dopisanym rozwiązaniem na zielono" width="360">
+</p>
+
+*Po lewej gra w przeglądarce (notatki, podpowiedzi, czas liczony na serwerze). Po prawej tryb kamery: z wczytanego zdjęcia odczytano 40 cyfr, a brakujące (zielone) rozwiązał solver.*
+
+## Co tu jest ciekawego
+
+- **Rater trudności oparty na technikach ludzkich** (naked/hidden single, locked candidates, pary, X-Wing). Generator losuje łamigłówki tak długo, aż ocena zgadza się z żądanym poziomem.
+- **Solver** na maskach bitowych, który rozpoznaje też łamigłówki bez rozwiązania i z wieloma rozwiązaniami.
+- **Czysta domena**: pakiet `domain` jest zwykłą Javą bez Springa, a plansza jest niezmienna. Reguły gry leżą w encji, serwisy tylko orkiestrują.
+- **Rozwiązanie nigdy nie wychodzi z API gier**, więc nie da się go podejrzeć w odpowiedziach serwera.
+- **Kamera AR w samej przeglądarce**: wykrycie siatki, korekta perspektywy i rozpoznanie cyfr w JavaScripcie, obraz nie opuszcza urządzenia.
+- **Skaner zdjęć w Pythonie** (OpenCV) czytający sudoku z fotografii.
+- **Dostępność**: pełna obsługa klawiaturą, role i etykiety ARIA, komunikaty dla czytników ekranu, kontrast sprawdzany testem, układ mobilny.
+- **Testowalność**: `Clock` i `RandomGenerator` są wstrzykiwane, więc losowanie i czas są w testach deterministyczne. Błędy zwracane jako RFC 9457 (`ProblemDetail`).
+- **Testy i CI**: ponad 100 testów Javy (jednostkowe, MockMvc, Flyway, PostgreSQL w Testcontainers), testy frontendu (`node:test`) i skanera (pytest), a GitHub Actions odpala wszystko na każdym pushu i PR.
+
+## Użyte technologie
+
+| Obszar | Technologie |
+|---|---|
+| Backend | Java 21, Spring Boot 4 (Web MVC, Data JPA, Validation, Actuator), springdoc-openapi |
+| Baza danych | H2 (domyślnie, w pamięci), PostgreSQL 17, migracje **Flyway** |
+| Frontend | statyczny HTML, CSS i JavaScript bez frameworka i bez kroku budowania |
+| Testy | JUnit 5, AssertJ, MockMvc, Testcontainers, `node:test`, pytest |
+| Narzędzia | Maven Wrapper, Docker i Docker Compose, GitHub Actions |
+| Skaner | Python, OpenCV, NumPy |
+
+## Szybki start
+
+```bash
+git clone https://github.com/kptRobi/sudoku.git
+cd sudoku
+./mvnw spring-boot:run
+```
+
+Potrzebna jest tylko Java 21. Potem otwórz http://localhost:8080/ (gra), http://localhost:8080/swagger-ui.html (API) lub http://localhost:8080/camera.html (kamera). Szczegóły, PostgreSQL w Dockerze i plik JAR są w sekcji [Uruchomienie](#uruchomienie).
+
+<details>
+<summary>Dokumentacja API (Swagger UI)</summary>
+
+<img src="docs/swagger.png" alt="Swagger UI z endpointami gier" width="720">
+
+</details>
 
 ## Spis treści
 
